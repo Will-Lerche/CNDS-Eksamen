@@ -39,11 +39,11 @@
   <section class="hero">
     <div class="container hero-grid">
       <div class="fade-up">
-        <span class="eyebrow">Ro midt i byen</span>
-        <h1>Et varmt sted at lande,<br>når dagen går på hæld.</h1>
+        <span class="eyebrow">Vesterbro · København</span>
+        <h1>Et roligt boutique-hotel<br>midt i København.</h1>
         <p class="hero-lead">
-          24 lyse, nordiske værelser i egetræ og hør – få minutters gang fra
-          Hovedbanegården. Book direkte og tilpas dit ophold på få klik.
+          24 lyse værelser indrettet i naturligt egetræ, hør og rolige nuancer –
+          gemt væk i en stille sidegade få minutters gang fra Hovedbanegården.
         </p>
 
         <form class="quick-search" id="quick-search-form">
@@ -113,15 +113,49 @@
     </div>
   </section>
 
-  <!-- Enkel, indbydende kontaktsektion (uden at afsløre alle praktiske svar) -->
+  <!-- Interaktiv oplevelsessektion: stemning og kvarter uden at spoile praktiske svar -->
+  <section class="experience-section" aria-label="Opholdet på QuietDesk">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Oplevelsen</span>
+          <h2>Designet til langsomme morgener og rolige nætter</h2>
+        </div>
+      </div>
+
+      <div class="experience-tabs" role="tablist" aria-label="Vælg oplevelse">
+        <button type="button" class="exp-tab is-active" data-exp="neighborhood" role="tab" aria-selected="true">Kvarteret</button>
+        <button type="button" class="exp-tab" data-exp="courtyard" role="tab" aria-selected="false">Gårdhaven & roen</button>
+        <button type="button" class="exp-tab" data-exp="atmosphere" role="tab" aria-selected="false">Nordisk håndværk</button>
+      </div>
+
+      <div class="experience-panel" id="experience-panel">
+        <div>
+          <h3 id="exp-title" style="font-size: 1.6rem;">Lige ved byen – og alligevel helt stille</h3>
+          <p id="exp-text" class="muted">
+            Træd ud ad hoveddøren til kaffebarer, små bagerier og Vesterbros livlige gader,
+            eller gå ti minutter til Hovedbanegården og Kødbyen. Når du vender tilbage,
+            lukker gården byens lyd ude.
+          </p>
+        </div>
+        <ul class="experience-points" id="exp-points">
+          <li>Gåafstand til Hovedbanegården, Tivoli og Kødbyen</li>
+          <li>Stille beliggenhed vendt mod en grøn baggård</li>
+          <li>Let adgang fra både tog og lufthavn</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Enkel, indbydende kontaktsektion med smooth overgang til footer -->
   <section id="kontakt" class="contact-banner">
     <div class="container contact-banner-grid">
       <div>
-        <span class="eyebrow">Spørgsmål til dit ophold?</span>
+        <span class="eyebrow">Har du spørgsmål?</span>
         <h2>Skriv til os, når det passer dig.</h2>
         <p>
-          Har du spørgsmål om check-in, parkering, morgenmad, hund eller din
-          booking? Send os en SMS eller e-mail – vi svarer hurtigt, hele døgnet.
+          Vil du høre mere om dit ophold, ankomst eller særlige ønsker til din booking?
+          Send os en SMS eller e-mail – vi svarer hurtigt.
         </p>
       </div>
 
@@ -138,7 +172,7 @@
     </div>
   </section>
 
-  <footer class="site-footer">
+  <footer class="site-footer site-footer-seamless">
     <div class="container footer-grid">
       <div>
         <a class="brand" href="/">QuietDesk Hotel</a>

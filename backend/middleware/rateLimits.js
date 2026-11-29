@@ -48,4 +48,14 @@ const globalApiLimiter = rateLimit({
   message: createLimitMessage('For mange forespørgsler. Vent et øjeblik og prøv igen'),
 });
 
-module.exports = { loginLimiter, signupLimiter, globalApiLimiter };
+// Udsendelse af engangskoder (OTP): højst 3 pr. 15 minutter pr. bruger.
+const otpSendLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => (req.user ? `user:${req.user.id}` : ipKeyGenerator(req.ip || '')),
+  message: createLimitMessage('Du har bedt om for mange koder. Vent 15 minutter og prøv igen'),
+});
+
+module.exports = { loginLimiter, signupLimiter, globalApiLimiter, otpSendLimiter };

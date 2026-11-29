@@ -32,6 +32,23 @@
     <p class="muted">AI-assistenten må kun svare ud fra teksterne herunder. Rettelser træder i kraft med det samme.</p>
 
     <div id="knowledge-message" class="alert" role="alert" hidden></div>
+
+    <!-- Tilføj et nyt vidensemne (F7) -->
+    <form id="new-knowledge-form" class="card knowledge-card" style="margin-bottom: var(--space-3);">
+      <div class="card-body">
+        <h2 style="font-size: 1.3rem;">Tilføj nyt vidensemne</h2>
+        <div class="form-group">
+          <label for="new-topic">Emne</label>
+          <input id="new-topic" type="text" maxlength="100" placeholder="Fx Sauna, Cykeludlejning eller Sen morgenmad" required>
+        </div>
+        <div class="form-group">
+          <label for="new-text">Godkendt tekst til AI'en</label>
+          <textarea id="new-text" rows="3" maxlength="2000" placeholder="Skriv præcis den information, AI'en må give gæsten..." required></textarea>
+        </div>
+        <button type="submit" class="button" id="add-knowledge-btn">Tilføj emne</button>
+      </div>
+    </form>
+
     <div id="knowledge-list" class="knowledge-list">
       <p class="muted">Indlæser hotelviden...</p>
     </div>

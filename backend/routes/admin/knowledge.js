@@ -5,7 +5,7 @@ const { requireAdminHost } = require('../../middleware/requireAdminHost');
 const requireAuth = require('../../middleware/requireAuth');
 const requireRole = require('../../middleware/requireRole');
 const { AppError } = require('../../errors');
-const { listKnowledge, updateKnowledge } = require('../../services/conversations');
+const { listKnowledge, createKnowledge, updateKnowledge } = require('../../services/conversations');
 
 const router = express.Router();
 
@@ -16,6 +16,18 @@ router.get('/', async (req, res, next) => {
   try {
     const items = await listKnowledge();
     res.status(200).json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/admin/knowledge – opretter et nyt vidensemne (F7).
+router.post('/', async (req, res, next) => {
+  try {
+    const topic = req.body && req.body.topic;
+    const text = req.body && req.body.text;
+    const item = await createKnowledge(topic, text);
+    res.status(201).json({ item });
   } catch (err) {
     next(err);
   }

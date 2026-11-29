@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bekræft ændring – QuietDesk Hotel</title>
+  <link rel="icon" type="image/svg+xml" href="/shared/favicon.svg">
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/css/hotel.css">
+</head>
+<body>
+  <!-- Bekræftelse af bookingændring foreslået i SMS eller e-mail (F16).
+       Tokenet læses fra window.location.hash (#token), så det aldrig sendes til
+       serveren i GET-URL'en. Siden viser præcis hvad der ændres (Før -> Efter),
+       og ændringen udføres først ved klik på "Bekræft ændring" (POST). -->
+
+  <div class="topbar">
+    <div class="container">
+      <span>Vesterbrogade 42 · København V</span>
+      <span>Tlf. +45 93 70 69 67</span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/" aria-label="QuietDesk Hotel forside">
+        <img class="brand-logo" src="/shared/logo.svg" alt="QuietDesk">
+      </a>
+      <nav class="site-nav" aria-label="Hovedmenu">
+        <a href="/">Forside</a>
+        <a href="/bookings.html">Mine bookinger</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="profile-wrap">
+      <div class="card">
+        <div class="card-body">
+          <span class="eyebrow">Bekræft ændring</span>
+          <h1 id="page-title">Gennemgå din ændring</h1>
+          <p class="muted" id="booking-subtitle">Henter detaljer om ændringen...</p>
+
+          <div id="change-message" class="alert" role="alert" hidden></div>
+
+          <div id="diff-container" class="status-list" hidden></div>
+
+          <div id="confirm-actions" class="form-actions" hidden>
+            <button type="button" class="button" id="confirm-btn">Bekræft ændring</button>
+            <a class="button button-outline" href="/">Annullér</a>
+          </div>
+
+          <div id="done-actions" class="form-actions" hidden>
+            <a class="button" href="/bookings.html">Se Mine bookinger</a>
+            <a class="button button-outline" href="/">Tilbage til forsiden</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/shared/api.js"></script>
+  <script src="/js/confirm-change.js"></script>
+</body>
+</html>

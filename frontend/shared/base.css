@@ -227,12 +227,18 @@ svg {
   padding: 0.5rem 1.1rem;
 }
 
+.site-nav .button:hover {
+  color: #ffffff;
+  background: var(--color-accent-hover);
+}
+
 .site-nav .button-outline {
   color: var(--color-accent);
   background: transparent;
 }
 
 .site-nav .button-outline:hover {
+  color: var(--color-accent);
   background: var(--color-accent-soft);
 }
 
