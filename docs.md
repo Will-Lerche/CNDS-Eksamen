@@ -31,6 +31,9 @@ Kommandoer til installation, start og test. Hvilke miljøvariabler der kræves (
 - Test AI-grundlaget: `node tests/aiGrundlag.js` (kræver udviklingsdatabasen med migrationer og seed og `AI_API_KEY`)
 - Test AI-assistentens svar: `node tests/aiSvar.js` (samme krav)
 - Test SMS-grundlaget: `node tests/smsGrundlag.js` (0 credits, kræver ingen database). Live-test af én rigtig SMS: `node tests/smsGrundlag.js --send +45...`
+- Test login-, profil- og admin-ruterne: `node tests/authRuter.js` (kræver udviklingsdatabasen)
+- Chat med AI-botten i terminalen (0 SMS-credits): `node tests/chatMedAi.js` (eller `node tests/chatMedAi.js --booking`)
+- Opret en personalebruger: `node backend/scripts/createStaff.js "Navn" "email@quietdesk.live" "PasswordMindst10Tegn"`
 
 ### Udviklingsdatabase via SSH-tunnel
 Appen starter ikke uden `DATABASE_URL` og `JWT_SECRET`. Gruppen deler én udviklingsdatabase, `opally_dev`, på database-Dropletten med fiktive testdata. Ingen skal installere PostgreSQL lokalt. Database-Dropletten kan kun nås fra app-Dropletten, så forbindelsen går gennem en SSH-tunnel over app-Dropletten:
@@ -62,15 +65,17 @@ Strukturen er beskrevet i `AGENTS.md`. Indtil videre findes:
 backend/
   app.js, server.js, config.js, errors.js, cookies.js
   db/          pool.js, seed.sql, migrations/001_create_users.sql, 002_create_sessions.sql, 003_create_otp_codes.sql, 004_create_hotel_knowledge.sql
-  middleware/  checkOrigin.js, errorHandler.js, notFound.js, requireAdminHost.js
-  routes/      health.js, webhooks.js
-  services/    passwords.js, sessions.js, ai.js, mistral.js, sms.js
+  middleware/  checkOrigin.js, errorHandler.js, notFound.js, rateLimits.js, requireAdminHost.js, requireAuth.js, requireRole.js
+  routes/      health.js, auth.js, me.js, webhooks.js, admin/auth.js
+  services/    passwords.js, sessions.js, users.js, ai.js, mistral.js, sms.js
   validation/  auth.js
-  scripts/     measureBcrypt.js, migrate.js, seed.js
+  scripts/     measureBcrypt.js, migrate.js, seed.js, createStaff.js
 frontend/
-  hotel/index.html, hotel/css/hotel.css, admin/login.html, shared/base.css
+  hotel/       index.html, login.html, signup.html, profile.html, css/hotel.css, js/login.js, js/signup.js, js/profile.js
+  admin/       login.html, inbox.html, js/login.js, js/inbox.js
+  shared/      base.css, api.js
 tests/
-  loginGrundlag.js, aiGrundlag.js, aiSvar.js, smsGrundlag.js
+  loginGrundlag.js, aiGrundlag.js, aiSvar.js, smsGrundlag.js, authRuter.js, chatMedAi.js
 ecosystem.config.js
 deploy/
   nginx/       quietdesk-http.conf, quietdesk-https.conf
@@ -141,6 +146,21 @@ deploy/
 - Formål: `isAdminHost(req)` afgør ud fra Host-headeren, om requesten kom via `admin.`-subdomænet. `requireAdminHost` afviser med 403, hvis ikke
 - Fagbegreber i filen: adskillelse af gæst og personale på hver sin host
 
+### backend/middleware/requireAuth.js
+- Formål: kræver en gyldig, aktiv session for enten `guest` (`__Host-guest`) eller `staff` (`__Host-staff`). Verificerer JWT'en, slår `sid` op i `sessions`, sætter `Cache-Control: no-store` og lægger `{ id, role, sessionId }` på `req.user`
+- Fagbegreber i filen: autentificering, JWT-verifikation, session-tilbagekaldelse (playback attack), Cache-Control
+- Afhænger af: `cookies.js`, `services/sessions.js`, `errors.js`
+
+### backend/middleware/requireRole.js
+- Formål: tjekker på serveren, at `req.user.role` (hentet fra databasen) matcher den krævede rolle, ellers 403
+- Fagbegreber i filen: autorisation på serveren
+- Afhænger af: `errors.js`
+
+### backend/middleware/rateLimits.js
+- Formål: rate limiting med `express-rate-limit`: `loginLimiter` (5 pr. 15 min pr. IP+e-mail), `signupLimiter` (5 pr. time pr. IP) og `globalApiLimiter` (100 pr. min pr. IP). Svarer 429 med JSON
+- Fagbegreber i filen: rate limiting, brute force-beskyttelse, `trust proxy`
+- Afhænger af: `express-rate-limit`
+
 ### backend/middleware/checkOrigin.js
 - Formål: CSRF-beskyttelse. Afviser POST, PUT, PATCH og DELETE med 403, hvis `Origin`-headeren ikke er præcis den forventede origin. Requests til admin-hosten skal have `ADMIN_URL`s origin, og alle andre skal have `PUBLIC_URL`s. Mangler `Origin`, eller er den `null`, afvises requesten også. GET og HEAD tjekkes ikke
 - Bruges på `/api` i `app.js`. Ikke på `/webhooks`, fordi Twilio og Mailgun ikke sender `Origin`
@@ -165,6 +185,12 @@ deploy/
 - Database: `createSession(userId, role)` indsætter en ny session med udløb og returnerer JWT'en. `findActiveSession(sessionId)` giver `{ userId, role }` (rollen fra `users`), hvis sessionen ikke er tilbagekaldt eller udløbet, ellers null. `revokeSession(sessionId)` sætter `revoked_at`
 - Fagbegreber i filen: JWT, HMAC-signatur (symmetrisk nøgle), session fixation, playback attack, parametriserede forespørgsler
 - Afhænger af: `jsonwebtoken`, `crypto`, `db/pool.js`, `config.js`, `errors.js`
+
+### backend/services/users.js
+- Formål: al SQL og brugerlogik mod tabellen `users`. Returnerer aldrig `password_hash`
+- Vigtigste funktioner: `createGuestUser`, `createStaffUser`, `authenticateUser` (bruger dummy-hash ved ukendt e-mail mod timing-angreb og giver samme 401 ved forkert rolle/password), `findUserById` og `updateUserProfile` (nulstiller `phone_verified_at`, hvis telefonnummeret ændres)
+- Fagbegreber i filen: parametriserede forespørgsler (SQL injection), bcrypt-hashing, timing-angreb, adskillelse af lag
+- Afhænger af: `db/pool.js`, `services/passwords.js`, `errors.js`
 
 ### backend/services/ai.js
 - Formål: AI-assistenten, der svarer gæsten først, både i og uden for åbningstid, ud fra hotelviden (F1, F2). Får den gæstens booking med, kan den også svare om bookingen (F3) og foreslå en ændring af ankomsttid, hund og bemærkning (F16). Den eneste fil, resten af systemet skal kalde for AI-svar. Kender ikke udbyderen, men kalder `mistral.js`
@@ -223,6 +249,21 @@ deploy/
 ### backend/routes/health.js
 - Formål: `GET /api/health` til ping- og oppetidstests. Rører ikke databasen
 
+### backend/routes/auth.js
+- Formål: `POST /api/auth/signup`, `POST /api/auth/login` og `POST /api/auth/logout` på hoveddomænet. Sætter og rydder `__Host-guest`, tilbagekalder session ved logout
+- Afhænger af: `validation/auth.js`, `services/users.js`, `services/sessions.js`, `cookies.js`, `middleware/requireAuth.js`, `middleware/rateLimits.js`
+
+### backend/routes/me.js
+- Formål: `GET /api/me` og `PATCH /api/me` for den indloggede gæst. Bruger altid `req.user.id` fra sessionen (IDOR-beskyttelse)
+- Afhænger af: `validation/auth.js`, `services/users.js`, `middleware/requireAuth.js`, `middleware/requireRole.js`
+
+### backend/routes/admin/auth.js
+- Formål: `POST /api/admin/auth/login`, `POST /api/admin/auth/logout` og `GET /api/admin/auth/me` kun via admin-subdomænet (`requireAdminHost`). Bruger `__Host-staff`
+- Afhænger af: `validation/auth.js`, `services/users.js`, `services/sessions.js`, `cookies.js`, `middleware/requireAdminHost.js`, `middleware/requireAuth.js`, `middleware/requireRole.js`, `middleware/rateLimits.js`
+
+### backend/scripts/createStaff.js
+- Formål: CLI-script til at oprette en personalebruger i databasen (ingen offentlig oprettelse af personale)
+
 ### backend/routes/webhooks.js
 - Formål: modtager indgående webhooks fra Twilio (`POST /webhooks/twilio/sms` og `POST /webhooks/twilio/status`)
 - Vigtigste funktioner: middlewaret `requireTwilioSignature` tjekker `X-Twilio-Signature` ud fra den offentlige URL (`PUBLIC_URL + req.originalUrl`) og afviser ugyldige requests med `403`. Indgående SMS svarer hurtigt med `200 OK` og tomt TwiML-XML (`<Response></Response>`). Status-webhook svarer `204`. Logger kun `MessageSid` og status, aldrig afsendernummer eller beskedtekst
@@ -277,15 +318,25 @@ deploy/
 - Endnu ikke med: sikkerhedsheaders, web caching og den anden instans på `127.0.0.1:3001`
 
 ### frontend/
-- `shared/base.css`: fælles grundstil for begge hosts. Farver, skrifttyper og afstande står som variabler i `:root`. Indeholder byggeklodserne `.button`, `.button-outline`, `.card`, `.tag`, `.eyebrow`, `.container`, `.site-header` og `.site-footer`. Skarpe kanter som udgangspunkt. Bruger kun systemets skrifttyper, så siderne ikke henter filer fra andre servere
-- `hotel/index.html`: hotellets forside. Statisk HTML uden JavaScript: topbjælke, sidehoved med menu, hero med en SVG-tegning af facaden, nøgletal, tre værelsestyper, en sektion om sen ankomst og kontakt efter lukketid, praktisk information og sidefod. "Hotellet" er en pladsholder for hotellets navn. Værelser og priser er fiktive og skrevet direkte i HTML'en. Praktisk information bygger på hotelviden i `backend/db/seed.sql`. Links til `book.html` og `login.html` giver 404, indtil de sider findes
+- `shared/base.css`: fælles grundstil for begge hosts inkl. formularer, knapper, kort, fejl-/succesbeskeder, sidehoved og sidefod. Skarpe kanter og kun systemets skrifttyper
+- `shared/api.js`: fælles `fetch()`-hjælper med `credentials: 'same-origin'`, JSON-håndtering og `showMessage` via `textContent` (XSS-beskyttelse)
+- `hotel/index.html`: hotellets forside. Statisk HTML med værelsestyper, sen ankomst og praktisk information
+- `hotel/login.html`, `hotel/signup.html` og `hotel/profile.html` (+ `hotel/js/*.js`): gæstelogin, oprettelse af profil og redigering/logout på egen profil
 - `hotel/css/hotel.css`: udseendet på hotellets sider, oven på `base.css`. Serveres på `/css/hotel.css`
-- `admin/login.html` er en pladsholder
+- `admin/login.html` og `admin/inbox.html` (+ `admin/js/*.js`): personalets login og startside på admin-subdomænet
 
 ## Endpoints
 | Metode | Sti | Hvad den gør | Kræver login | Fil |
 |---|---|---|---|---|
 | GET | `/api/health` | Svarer `{ status, time, uptime_seconds }` | Nej | `backend/routes/health.js` |
+| POST | `/api/auth/signup` | Opretter gæsteprofil og sætter `__Host-guest` | Nej | `backend/routes/auth.js` |
+| POST | `/api/auth/login` | Logger gæst ind og sætter `__Host-guest` | Nej | `backend/routes/auth.js` |
+| POST | `/api/auth/logout` | Tilbagekalder gæstesession og rydder cookie | Gæst | `backend/routes/auth.js` |
+| GET | `/api/me` | Returnerer egen gæsteprofil | Gæst | `backend/routes/me.js` |
+| PATCH | `/api/me` | Opdaterer navn, telefon og SMS-valg | Gæst | `backend/routes/me.js` |
+| POST | `/api/admin/auth/login` | Logger personale ind og sætter `__Host-staff` | Nej (admin-host) | `backend/routes/admin/auth.js` |
+| POST | `/api/admin/auth/logout` | Tilbagekalder personalesession og rydder cookie | Personale | `backend/routes/admin/auth.js` |
+| GET | `/api/admin/auth/me` | Returnerer indlogget medarbejderprofil | Personale | `backend/routes/admin/auth.js` |
 | POST | `/webhooks/twilio/sms` | Modtager indgående SMS fra Twilio og svarer med tomt TwiML | Twilio-signatur | `backend/routes/webhooks.js` |
 | POST | `/webhooks/twilio/status` | Modtager leveringsstatus for udgående SMS fra Twilio | Twilio-signatur | `backend/routes/webhooks.js` |
 

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Opret profil – Hotellet</title>
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/css/hotel.css">
+</head>
+<body>
+  <!-- Oprettelse af ny gæsteprofil (F8). Sender POST /api/auth/signup som JSON.
+       Alle regler (e-mailformat, E.164 telefonnummer og passwordlængde) tjekkes
+       også på serveren. -->
+
+  <div class="topbar">
+    <div class="container">
+      <span>Reception kl. 7–22</span>
+      <span>Skriv til os døgnet rundt på SMS eller e-mail</span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/">Hotellet</a>
+      <nav class="site-nav" aria-label="Hovedmenu">
+        <a href="/">Forside</a>
+        <a href="/login.html">Log ind</a>
+        <a class="button" href="/book.html">Book værelse</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="auth-wrap">
+      <div class="card">
+        <div class="card-body">
+          <span class="eyebrow">Ny gæst</span>
+          <h1>Opret profil</h1>
+          <p class="muted">Opret en profil for at booke værelse og få bekræftelser på e-mail og SMS.</p>
+
+          <div id="signup-message" class="alert" role="alert" hidden></div>
+
+          <form id="signup-form" novalidate>
+            <div class="form-group">
+              <label for="name">Fulde navn</label>
+              <input id="name" name="name" type="text" autocomplete="name" maxlength="100" required>
+            </div>
+
+            <div class="form-group">
+              <label for="email">E-mail</label>
+              <input id="email" name="email" type="email" autocomplete="email" required>
+            </div>
+
+            <div class="form-group">
+              <label for="phone">Telefonnummer</label>
+              <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+4512345678" required>
+              <span class="form-hint">Skriv med landekode, fx +4512345678</span>
+            </div>
+
+            <div class="form-group">
+              <label for="password">Password</label>
+              <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+              <span class="form-hint">Mindst 10 tegn</span>
+            </div>
+
+            <label class="checkbox-row">
+              <input id="sms_opt_in" name="sms_opt_in" type="checkbox">
+              <span>Jeg vil også gerne modtage bookingbekræftelser på SMS</span>
+            </label>
+
+            <div class="form-actions">
+              <button type="submit" class="button" id="submit-btn">Opret profil</button>
+              <a href="/login.html">Har du allerede en profil? Log ind</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/shared/api.js"></script>
+  <script src="/js/signup.js"></script>
+</body>
+</html>

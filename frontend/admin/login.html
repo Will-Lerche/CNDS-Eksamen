@@ -3,14 +3,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin – log ind</title>
+  <title>Personale – log ind</title>
   <link rel="stylesheet" href="/shared/base.css">
 </head>
 <body>
-  <!-- Login for personalet på admin-subdomænet. Pladsholder, indtil login bygges. -->
+  <!-- Login for personalet på admin-subdomænet (admin.quietdesk.live / admin.localhost).
+       Sender POST /api/admin/auth/login som JSON og modtager cookien __Host-staff
+       (HttpOnly, Secure, SameSite=Strict), som aldrig sendes til hoveddomænet. -->
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/">QuietDesk Admin</a>
+      <span class="tag">Kun personale</span>
+    </div>
+  </header>
+
   <main>
-    <h1>Admin</h1>
-    <p>Login er under opbygning.</p>
+    <div class="auth-wrap">
+      <div class="card">
+        <div class="card-body">
+          <span class="eyebrow">Personaleadgang</span>
+          <h1>Log ind i admin</h1>
+          <p class="muted">Log ind med din medarbejderkonto for at se gæstesamtaler og hotelviden.</p>
+
+          <div id="admin-login-message" class="alert" role="alert" hidden></div>
+
+          <form id="admin-login-form" novalidate>
+            <div class="form-group">
+              <label for="email">E-mail</label>
+              <input id="email" name="email" type="email" autocomplete="email" required>
+            </div>
+
+            <div class="form-group">
+              <label for="password">Password</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="button" id="submit-btn">Log ind</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
   </main>
+
+  <script src="/shared/api.js"></script>
+  <script src="/js/login.js"></script>
 </body>
 </html>
