@@ -125,7 +125,13 @@ async function findVerifiedBookingForContact(channel, contact) {
     [contact, channel]
   );
 
-  return result.rows[0] || null;
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+  // PostgreSQL bigint returneres som tekststreng af pg-driveren, men services/ai.js
+  // kræver et JavaScript-heltal som booking.id.
+  return { ...row, id: Number(row.id) };
 }
 
 // Finder næste ubehandlede indgående gæstebesked på en samtale, hvor AI'en stadig har styringen.
