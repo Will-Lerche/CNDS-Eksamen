@@ -5,9 +5,11 @@
 // med X-Twilio-Signature (HMAC-SHA1), så kun Twilio kan kalde dem.
 
 const express = require('express');
+const pool = require('../db/pool');
 const { config } = require('../config');
 const { AppError } = require('../errors');
 const { verifyWebhookSignature } = require('../services/sms');
+const { verifyMailgunSignature, isValidEmail } = require('../services/email');
 const { recordInboundMessage } = require('../services/conversations');
 const { updateDeliveryStatusByProviderId } = require('../services/notifications');
 
@@ -87,6 +89,55 @@ router.post('/twilio/status', requireTwilioSignature, async (req, res, next) => 
     console.log(`[Twilio status] ${messageSid}: ${messageStatus}`);
 
     res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /webhooks/mailgun/inbound – modtager indgående e-mail fra en gæst via Mailgun.
+// Beskyttet af to sikkerhedslag:
+// 1. HMAC-SHA256-signatur + maks 5 min. gammelt timestamp (verifyMailgunSignature)
+// 2. Nonce-tabel (webhook_nonces), så en opsnappet webhook ikke kan genafspilles (replay attack)
+// Svaret sendes altid til sender (aldrig Reply-To, jf. specs.md).
+router.post('/mailgun/inbound', async (req, res, next) => {
+  try {
+    const timestamp = req.body && req.body.timestamp;
+    const token = req.body && req.body.token;
+    const signature = req.body && req.body.signature;
+
+    if (!verifyMailgunSignature(timestamp, token, signature)) {
+      throw new AppError(403, 'Ugyldig eller udløbet Mailgun-signatur');
+    }
+
+    // Gem token som engangs-nonce. Hvis det allerede findes, er det et replay attack.
+    const nonceRes = await pool.query(
+      `INSERT INTO webhook_nonces (token)
+       VALUES ($1)
+       ON CONFLICT (token) DO NOTHING
+       RETURNING token`,
+      [String(token)]
+    );
+    if (nonceRes.rows.length === 0) {
+      throw new AppError(403, 'Mailgun-webhook er allerede behandlet (genafspilning afvist)');
+    }
+
+    const sender = req.body && typeof req.body.sender === 'string' ? req.body.sender.trim().toLowerCase() : '';
+    const rawText = (req.body && (req.body['stripped-text'] || req.body['body-plain'])) || '';
+    const externalId = (req.body && req.body['Message-Id']) || `mg-${token}`;
+
+    if (!isValidEmail(sender) || typeof rawText !== 'string' || rawText.trim().length === 0) {
+      throw new AppError(400, 'Manglende afsender eller tekst i Mailgun-webhook');
+    }
+
+    await recordInboundMessage({
+      channel: 'email',
+      contact: sender,
+      text: rawText.trim().slice(0, 4000),
+      externalId: String(externalId).trim(),
+    });
+
+    console.log(`[Mailgun webhook] Modtog e-mail (${externalId})`);
+    res.status(200).json({ received: true });
   } catch (err) {
     next(err);
   }
