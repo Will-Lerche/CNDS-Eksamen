@@ -3,6 +3,10 @@
 const listEl = document.getElementById('knowledge-list');
 const messageEl = document.getElementById('knowledge-message');
 const logoutBtn = document.getElementById('logout-btn');
+const newForm = document.getElementById('new-knowledge-form');
+const newTopicInput = document.getElementById('new-topic');
+const newTextInput = document.getElementById('new-text');
+const addBtn = document.getElementById('add-knowledge-btn');
 
 function buildKnowledgeCard(item) {
   const card = document.createElement('form');
@@ -63,6 +67,26 @@ async function loadKnowledge() {
     window.OpallyApi.showMessage(messageEl, err.message, 'error');
   }
 }
+
+newForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  window.OpallyApi.hideMessage(messageEl);
+  addBtn.disabled = true;
+  try {
+    const data = await window.OpallyApi.apiRequest('POST', '/api/admin/knowledge', {
+      topic: newTopicInput.value.trim(),
+      text: newTextInput.value.trim(),
+    });
+    newTopicInput.value = '';
+    newTextInput.value = '';
+    window.OpallyApi.showMessage(messageEl, `Emnet "${data.item.topic}" er tilføjet.`, 'success');
+    await loadKnowledge();
+  } catch (err) {
+    window.OpallyApi.showMessage(messageEl, err.message, 'error');
+  } finally {
+    addBtn.disabled = false;
+  }
+});
 
 logoutBtn.addEventListener('click', async () => {
   await window.OpallyApi.apiRequest('POST', '/api/admin/auth/logout');

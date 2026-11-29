@@ -278,11 +278,75 @@
   color: var(--color-text-muted);
 }
 
-/* ---------- Diskret kontaktsektion ---------- */
+/* ---------- Interaktiv oplevelsessektion ---------- */
+
+.experience-section {
+  padding: var(--space-5) 0;
+  background: linear-gradient(180deg, var(--color-surface) 0%, #f2ece2 100%);
+  border-top: 1px solid var(--color-border);
+}
+
+.experience-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: var(--space-3);
+}
+
+.exp-tab {
+  padding: 0.65rem 1.25rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.exp-tab:hover {
+  border-color: var(--color-accent);
+  transform: translateY(-1px);
+}
+
+.exp-tab.is-active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #ffffff;
+}
+
+.experience-panel {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  animation: fadeUp 0.35s ease both;
+}
+
+.experience-points {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.experience-points li {
+  padding: 0.85rem 1rem;
+  background: var(--color-bg);
+  border-left: 3px solid var(--color-sand);
+  font-size: 0.94rem;
+}
+
+/* ---------- Diskret kontaktsektion med smooth overgang til footer ---------- */
 
 .contact-banner {
-  padding: var(--space-5) 0;
-  background: linear-gradient(125deg, #173b30 0%, var(--color-accent) 60%, #275e4d 100%);
+  padding: var(--space-5) 0 var(--space-4);
+  background: linear-gradient(180deg, #1f4d3f 0%, #173a2f 100%);
   color: #e6eee9;
 }
 
@@ -306,7 +370,7 @@
   gap: var(--space-2);
   padding: var(--space-3);
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .contact-channel-label {
@@ -321,6 +385,14 @@
   font-family: var(--font-serif);
   font-size: 1.3rem;
   color: #ffffff;
+}
+
+/* Smooth overgang direkte fra kontaktsektionen ned i footeren uden skarp kant */
+.site-footer.site-footer-seamless {
+  margin-top: 0;
+  padding-top: var(--space-3);
+  background: linear-gradient(180deg, #173a2f 0%, #122d24 100%);
+  border-top: 1px solid rgba(201, 169, 122, 0.28);
 }
 
 /* ---------- Booking-side (/book.html) ---------- */
@@ -545,6 +617,7 @@
 @media (max-width: 920px) {
   .hero-grid,
   .contact-banner-grid,
+  .experience-panel,
   .booking-layout {
     grid-template-columns: 1fr;
   }

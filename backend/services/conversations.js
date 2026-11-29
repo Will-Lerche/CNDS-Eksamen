@@ -7,6 +7,7 @@ const pool = require('../db/pool');
 const { AppError } = require('../errors');
 const { answerGuest } = require('./ai');
 const { enqueueNotification } = require('./notifications');
+const { createPendingChange } = require('./pendingChanges');
 
 // Gemmer en indgående besked fra Twilio eller Mailgun i databasen (idempotent).
 // Hvis samme (channel, external_id) allerede findes, oprettes der ingen dublet.
@@ -181,8 +182,25 @@ async function processInboundMessageWithAi(conversationId, messageId) {
     booking: booking || undefined,
   });
 
+  // Hvis AI'en foreslår en ændring på en bekræftet booking (F16), opretter serveren
+  // et engangstoken i pending_changes og sætter bekræftelseslinket på svaret.
+  // AI'en må aldrig selv skrive links eller ændre databasen.
+  let finalReply = aiResult.reply;
+  let finalOutcome = aiResult.outcome;
+  if (aiResult.outcome === 'propose_change' && aiResult.change && booking) {
+    try {
+      const { booking_id: _bId, ...proposedFields } = aiResult.change;
+      const pending = await createPendingChange(booking.id, conversationId, proposedFields);
+      finalReply = `${aiResult.reply}\n\nSe og bekræft ændringen her (gyldigt i ${pending.expires_in_minutes} min.): ${pending.link}`;
+    } catch (err) {
+      // Fx hvis gæsten beder om hund på et enkeltværelse, hvor hund ikke er tilladt.
+      finalReply = `Jeg kunne desværre ikke klargøre ændringen: ${err.message}. En medarbejder kigger på din besked.`;
+      finalOutcome = 'handover';
+    }
+  }
+
   const totalMs = Date.now() - startedAt;
-  const nextStatus = aiResult.outcome === 'handover' ? 'waiting' : 'ai';
+  const nextStatus = finalOutcome === 'handover' ? 'waiting' : 'ai';
 
   const lastGuestMsg = [...history].reverse().find((m) => m.sender === 'guest');
   const summaryText = lastGuestMsg ? lastGuestMsg.text.slice(0, 180) : conversation.summary;
@@ -196,7 +214,7 @@ async function processInboundMessageWithAi(conversationId, messageId) {
       `INSERT INTO messages (conversation_id, channel, direction, sender, text, delivery_status)
        VALUES ($1, $2, 'outbound', 'ai', $3, 'queued')
        RETURNING id`,
-      [conversationId, conversation.channel, aiResult.reply]
+      [conversationId, conversation.channel, finalReply]
     );
     const replyMessageId = replyRes.rows[0].id;
 
@@ -211,7 +229,7 @@ async function processInboundMessageWithAi(conversationId, messageId) {
         conversationId,
         messageId,
         aiResult.knowledge_ids || [],
-        aiResult.outcome,
+        finalOutcome,
         aiResult.ai_ms || 0,
         totalMs,
         correlationId,
@@ -235,14 +253,14 @@ async function processInboundMessageWithAi(conversationId, messageId) {
         messageId: replyMessageId,
         channel: conversation.channel,
         recipient: conversation.contact,
-        template: `ai_${aiResult.outcome}`,
-        body: aiResult.reply,
+        template: `ai_${finalOutcome}`,
+        body: finalReply,
       },
       client
     );
 
     await client.query('COMMIT');
-    return { outcome: aiResult.outcome, nextStatus, correlationId, totalMs };
+    return { outcome: finalOutcome, nextStatus, correlationId, totalMs };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -449,12 +467,35 @@ async function listAiActions(limit = 50) {
   return result.rows;
 }
 
-// Henter og opdaterer hotellets godkendte viden (F7).
+// Henter, opretter og opdaterer hotellets godkendte viden (F7).
 async function listKnowledge() {
   const result = await pool.query(
     'SELECT id, topic, text, updated_at FROM hotel_knowledge ORDER BY id ASC'
   );
   return result.rows;
+}
+
+async function createKnowledge(topic, text) {
+  if (typeof topic !== 'string' || topic.trim().length === 0 || topic.trim().length > 100) {
+    throw new AppError(400, 'Emnet skal være mellem 1 og 100 tegn');
+  }
+  if (typeof text !== 'string' || text.trim().length === 0 || text.trim().length > 2000) {
+    throw new AppError(400, 'Teksten skal være mellem 1 og 2000 tegn');
+  }
+  try {
+    const result = await pool.query(
+      `INSERT INTO hotel_knowledge (topic, text)
+       VALUES ($1, $2)
+       RETURNING id, topic, text, updated_at`,
+      [topic.trim(), text.trim()]
+    );
+    return result.rows[0];
+  } catch (err) {
+    if (err.code === '23505') {
+      throw new AppError(409, 'Der findes allerede et vidensemne med det navn');
+    }
+    throw err;
+  }
 }
 
 async function updateKnowledge(id, text) {
@@ -486,5 +527,6 @@ module.exports = {
   getAdminStats,
   listAiActions,
   listKnowledge,
+  createKnowledge,
   updateKnowledge,
 };

@@ -141,6 +141,74 @@ async function updateNavForLoggedInGuest() {
   }
 }
 
+const EXPERIENCE_DATA = {
+  neighborhood: {
+    title: 'Lige ved byen – og alligevel helt stille',
+    text: 'Træd ud ad hoveddøren til kaffebarer, små bagerier og Vesterbros livlige gader, eller gå ti minutter til Hovedbanegården og Kødbyen. Når du vender tilbage, lukker gården byens lyd ude.',
+    points: [
+      'Gåafstand til Hovedbanegården, Tivoli og Kødbyen',
+      'Stille beliggenhed vendt mod en grøn baggård',
+      'Let adgang fra både tog og lufthavn',
+    ],
+  },
+  courtyard: {
+    title: 'Et pusterum i den grønne baggård',
+    text: 'Mellem de gamle københavnske murstensfacader gemmer sig en rolig gårdhave med bænke i varmt træ og dæmpet aftenbelysning – perfekt til en kop kaffe om morgenen eller et stille øjeblik efter en lang dag.',
+    points: [
+      'Ugenert gårdhave kun for hotellets gæster',
+      'Varm aftenbelysning og rolige omgivelser',
+      'Kort vej til grønne områder i nærheden',
+    ],
+  },
+  atmosphere: {
+    title: 'Naturlige materialer og god nattesøvn',
+    text: 'Alle 24 værelser er indrettet med fokus på ro for øjet: lyst egetræ, tungt hør, behagelig belysning og mørklægningsgardiner, så du sover uforstyrret uanset hvornår du ankommer.',
+    points: [
+      'Danske kvalitetssenge og blødt linned',
+      'Varme messinglamper og naturlig akustik',
+      'Indrettet til både korte arbejdsrejser og weekendophold',
+    ],
+  },
+};
+
+function initExperienceTabs() {
+  const tabs = document.querySelectorAll('.exp-tab');
+  const panel = document.getElementById('experience-panel');
+  const titleEl = document.getElementById('exp-title');
+  const textEl = document.getElementById('exp-text');
+  const pointsEl = document.getElementById('exp-points');
+
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => {
+      const key = tab.dataset.exp;
+      const item = EXPERIENCE_DATA[key];
+      if (!item) return;
+
+      for (const other of tabs) {
+        other.classList.remove('is-active');
+        other.setAttribute('aria-selected', 'false');
+      }
+      tab.classList.add('is-active');
+      tab.setAttribute('aria-selected', 'true');
+
+      titleEl.textContent = item.title;
+      textEl.textContent = item.text;
+      pointsEl.textContent = '';
+      for (const point of item.points) {
+        const li = document.createElement('li');
+        li.textContent = point;
+        pointsEl.appendChild(li);
+      }
+
+      // Genstart den bløde fade-animation ved tab-skift.
+      panel.style.animation = 'none';
+      void panel.offsetWidth;
+      panel.style.animation = '';
+    });
+  }
+}
+
 initQuickSearch();
+initExperienceTabs();
 loadRooms();
 updateNavForLoggedInGuest();

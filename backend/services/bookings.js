@@ -5,9 +5,26 @@
 
 const pool = require('../db/pool');
 const { AppError } = require('../errors');
+const { enqueueNotification } = require('./notifications');
 
 // Tillæg for hund pr. nat i DKK (matcher hotelviden i seed.sql).
 const DOG_FEE_PER_NIGHT = 150;
+
+// Lægger en bekræftelses-SMS i notifikationskøen, hvis gæsten har slået SMS til
+// og har bekræftet sit telefonnummer (F12). Sker i samme transaktion som bookingen.
+async function maybeEnqueueBookingSms(client, userId, bookingId, template, text) {
+  const userRes = await client.query(
+    'SELECT phone, phone_verified_at, sms_opt_in FROM users WHERE id = $1',
+    [userId]
+  );
+  const user = userRes.rows[0];
+  if (user && user.sms_opt_in && user.phone && user.phone_verified_at) {
+    await enqueueNotification(
+      { bookingId, channel: 'sms', recipient: user.phone, template, body: text },
+      client
+    );
+  }
+}
 
 // Bygger listen af individuelle nætter (YYYY-MM-DD) fra check_in og antal nætter.
 function buildNightList(checkIn, nights) {
@@ -248,6 +265,13 @@ async function createBooking(userId, input) {
     );
 
     const booking = await fetchUserBooking(client, userId, bookingId);
+    await maybeEnqueueBookingSms(
+      client,
+      userId,
+      bookingId,
+      'booking_created',
+      `Tak for din booking #${booking.id} hos QuietDesk Hotel (${booking.room_type_name}, ${booking.check_in} til ${booking.check_out}, ankomst kl. ${booking.arrival_time}, total ${booking.total_price} kr.). Skriv gerne hertil ved spørgsmål.`
+    );
     await client.query('COMMIT');
     return { booking, created: true };
   } catch (err) {
@@ -339,6 +363,13 @@ async function updateUserBooking(userId, bookingId, changes) {
     );
 
     const updated = await fetchUserBooking(client, userId, bookingId);
+    await maybeEnqueueBookingSms(
+      client,
+      userId,
+      bookingId,
+      'booking_changed',
+      `Din booking #${updated.id} hos QuietDesk Hotel er ændret: ankomst kl. ${updated.arrival_time}, hund: ${updated.dog ? 'ja' : 'nej'}, total ${updated.total_price} kr.`
+    );
     await client.query('COMMIT');
     return updated;
   } catch (err) {
@@ -385,6 +416,13 @@ async function cancelUserBooking(userId, bookingId) {
     );
 
     const cancelled = await fetchUserBooking(client, userId, bookingId);
+    await maybeEnqueueBookingSms(
+      client,
+      userId,
+      bookingId,
+      'booking_cancelled',
+      `Din booking #${cancelled.id} (${cancelled.check_in} til ${cancelled.check_out}) hos QuietDesk Hotel er nu afbestilt.`
+    );
     await client.query('COMMIT');
     return cancelled;
   } catch (err) {

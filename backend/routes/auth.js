@@ -6,9 +6,10 @@ const express = require('express');
 const { validateSignup, validateLogin } = require('../validation/auth');
 const { createGuestUser, authenticateUser } = require('../services/users');
 const { createSession, revokeSession } = require('../services/sessions');
+const { issuePhoneVerificationOtp, verifyPhoneOtp } = require('../services/otp');
 const { setSessionCookie, clearSessionCookie } = require('../cookies');
 const requireAuth = require('../middleware/requireAuth');
-const { loginLimiter, signupLimiter } = require('../middleware/rateLimits');
+const { loginLimiter, signupLimiter, otpSendLimiter } = require('../middleware/rateLimits');
 
 const router = express.Router();
 
@@ -51,6 +52,28 @@ router.post('/logout', requireAuth('guest'), async (req, res, next) => {
     await revokeSession(req.user.sessionId);
     clearSessionCookie(res, 'guest');
     res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/send-phone-code – sender en 6-cifret engangskode på SMS til
+// gæstens telefonnummer gennem notifikationskøen (F8).
+router.post('/send-phone-code', requireAuth('guest'), otpSendLimiter, async (req, res, next) => {
+  try {
+    const info = await issuePhoneVerificationOtp(req.user.id);
+    res.status(200).json({ sent: true, ...info });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/verify – bekræfter gæstens telefonnummer med den 6-cifrede kode (F8).
+router.post('/verify', requireAuth('guest'), async (req, res, next) => {
+  try {
+    const code = req.body && req.body.code;
+    const user = await verifyPhoneOtp(req.user.id, code);
+    res.status(200).json({ user });
   } catch (err) {
     next(err);
   }

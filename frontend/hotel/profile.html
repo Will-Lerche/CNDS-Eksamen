@@ -46,6 +46,24 @@
             <div><strong>Telefonstatus:</strong> <span id="phone-status">–</span></div>
           </div>
 
+          <!-- Bekræftelse af telefonnummer med 6-cifret SMS-kode (F8) -->
+          <div id="phone-verify-box" class="demo-payment-box" hidden>
+            <strong>Bekræft dit telefonnummer</strong>
+            <p class="muted" style="margin: 0.35rem 0 0.75rem;">
+              Når dit nummer er bekræftet med en 6-cifret SMS-kode, kan vi sende bookingbekræftelser og genkende din booking, når du skriver til os på SMS.
+            </p>
+            <div class="form-actions" style="margin-top: 0;">
+              <button type="button" class="button button-outline" id="send-code-btn">Send 6-cifret SMS-kode</button>
+            </div>
+            <form id="verify-code-form" style="margin-top: 0.9rem;" hidden>
+              <div class="form-group">
+                <label for="otp-code">Indtast 6-cifret kode fra SMS</label>
+                <input id="otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="123456" required>
+              </div>
+              <button type="submit" class="button" id="verify-code-btn">Bekræft kode</button>
+            </form>
+          </div>
+
           <div id="profile-message" class="alert" role="alert" hidden></div>
 
           <form id="profile-form" novalidate>

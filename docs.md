@@ -132,6 +132,7 @@ deploy/
 - `004_create_hotel_knowledge.sql`: tabellen `hotel_knowledge` med hotellets godkendte viden. Ét emne pr. række. `topic` er unik og 1-100 tegn. `text` er 1-2000 tegn, fordi hele teksten sendes med til AI'en. `updated_at`
 - `005_create_bookings.sql`: tabellerne `room_types`, `rooms`, `bookings` (`UNIQUE (user_id, idempotency_key)`), `booking_nights` (`UNIQUE (room_id, night)` stopper dobbeltbooking på databaseniveau) og `booking_changes` (historik til statistik)
 - `006_create_conversations_and_queue.sql`: tabellerne `conversations`, `messages` (`UNIQUE (channel, external_id)` til idempotens på Twilio `MessageSid`), `notifications` (notifikationskø for `worker.js`), `ai_actions` (AI-log og svartider) og `trusted_contacts` (betroede kontaktoplysninger til F17)
+- `007_create_pending_changes.sql`: tabellen `pending_changes` til bekræftelseslinks (F16) med `token_hash` (unik SHA-256), `changes` (jsonb), 15 minutters udløb og `used_at` (nonce)
 - Reglerne er CHECK, UNIQUE og fremmednøgler i databasen, så de gælder, selv hvis valideringen i koden springes over
 - En migration, der er merget til `main`, rettes aldrig. Ændringer laves i en ny fil med næste nummer
 
@@ -358,6 +359,10 @@ deploy/
 | POST | `/api/auth/signup` | Opretter gæsteprofil og sætter `__Host-guest` | Nej | `backend/routes/auth.js` |
 | POST | `/api/auth/login` | Logger gæst ind og sætter `__Host-guest` | Nej | `backend/routes/auth.js` |
 | POST | `/api/auth/logout` | Tilbagekalder gæstesession og rydder cookie | Gæst | `backend/routes/auth.js` |
+| POST | `/api/auth/send-phone-code` | Sender 6-cifret SMS-engangskode via notifikationskøen (3 pr. 15 min) | Gæst | `backend/routes/auth.js` |
+| POST | `/api/auth/verify` | Verificerer 6-cifret kode med `timingSafeEqual` og sætter `phone_verified_at` | Gæst | `backend/routes/auth.js` |
+| POST | `/api/booking-changes/preview` | Viser før/efter for ventende ændring ud fra 128-bit token i body | Nej (token) | `backend/routes/bookingChanges.js` |
+| POST | `/api/booking-changes/confirm` | Udfører ventende ændring i én transaktion og markerer token som brugt | Nej (token) | `backend/routes/bookingChanges.js` |
 | GET | `/api/me` | Returnerer egen gæsteprofil | Gæst | `backend/routes/me.js` |
 | PATCH | `/api/me` | Opdaterer navn, telefon og SMS-valg | Gæst | `backend/routes/me.js` |
 | POST | `/api/admin/auth/login` | Logger personale ind og sætter `__Host-staff` | Nej (admin-host) | `backend/routes/admin/auth.js` |
@@ -369,7 +374,7 @@ deploy/
 | POST | `/api/admin/conversations/:id/reply` | Svarer gæsten i samme kanal via notifikationskøen | Personale | `backend/routes/admin/conversations.js` |
 | GET | `/api/admin/stats` | Statistik over bookinger, ændringer, samtaler og AI | Personale | `backend/routes/admin/stats.js` |
 | GET | `/api/admin/ai-log` | Seneste 50 AI-handlinger med udfald og svartider | Personale | `backend/routes/admin/aiLog.js` |
-| GET, PUT | `/api/admin/knowledge` | Læs og opdatér hotellets godkendte viden | Personale | `backend/routes/admin/knowledge.js` |
+| GET, POST, PUT | `/api/admin/knowledge` | Læs, opret og opdatér hotellets godkendte viden | Personale | `backend/routes/admin/knowledge.js` |
 | POST | `/webhooks/twilio/sms` | Modtager indgående SMS fra Twilio og svarer med tomt TwiML | Twilio-signatur | `backend/routes/webhooks.js` |
 | POST | `/webhooks/twilio/status` | Modtager leveringsstatus for udgående SMS fra Twilio | Twilio-signatur | `backend/routes/webhooks.js` |
 

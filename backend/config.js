@@ -52,6 +52,10 @@ function readJwtSecret() {
 
 config.jwtSecret = readJwtSecret();
 
+// Hemmelig nøgle til HMAC-SHA256 af engangskoder (OTP). Valgfri ved opstart,
+// men kræves når engangskoder udstedes eller verificeres i services/otp.js.
+config.otpSecret = process.env.OTP_SECRET || null;
+
 // Forbindelse til PostgreSQL, fx postgresql://bruger:password@host:5432/database.
 // Lokalt peger den på 127.0.0.1. På serveren peger den på database-Droplettens
 // private IP i VPC'en. Brugeren er appens egen databasebruger, ikke postgres.
