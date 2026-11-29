@@ -19,7 +19,7 @@ Status på arbejdet. Reglerne for filen står i `AGENTS.md`.
 - [ ] Vælg hotellets navn
 - [ ] Afgør de åbne punkter i `AGENTS.md`
 - [ ] Test, om Dropletten kan sende e-mail gennem Mailgun på port 2525
-- [ ] Test, om Twilio-nummeret kan modtage SMS fra danske mobiler
+- [x] Test, om Twilio-nummeret kan modtage SMS fra danske mobiler
 - [ ] Afgør, hvor receptionens åbningstid står, så systemet kan afgøre, om der er åbent (afsnit 8 i `specs.md`)
 - [ ] Afgør, hvilken booking der gælder, når afsenderen hører til flere bookinger (afsnit 8 i `specs.md`)
 - [ ] Afgør, om betroede kontaktoplysninger kan tilføjes eller fjernes efter bookingen (afsnit 8 i `specs.md`)

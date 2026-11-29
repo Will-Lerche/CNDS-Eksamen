@@ -11,6 +11,7 @@ const checkOrigin = require('./middleware/checkOrigin');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 const healthRouter = require('./routes/health');
+const webhooksRouter = require('./routes/webhooks');
 
 const app = express();
 const frontendDir = path.join(__dirname, '..', 'frontend');
@@ -35,6 +36,11 @@ app.use('/api', checkOrigin);
 
 // API-ruter
 app.use('/api/health', healthRouter);
+
+// Webhook-ruter fra Twilio og Mailgun. Ligger uden for /api, så checkOrigin
+// ikke afviser dem (eksterne tjenester sender ikke Origin-header, men i stedet
+// en kryptografisk signatur, som tjekkes i webhooks-routeren).
+app.use('/webhooks', webhooksRouter);
 
 // Statiske filer (HTML, CSS og JS i browseren).
 // shared/ bruges af begge sider. hotel/ vises på hoveddomænet og admin/ på admin-subdomænet.
