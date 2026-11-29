@@ -224,15 +224,48 @@ async function confirmPendingChange(rawToken) {
       ]
     );
 
+// Formulerer en naturlig dansk sætning, der KUN nævner de felter, som faktisk ændrede sig.
+function formatChangedFieldsDanish(before, after) {
+  const parts = [];
+  if (before.arrival_time !== after.arrival_time) {
+    parts.push(`din forventede ankomsttid er ændret til kl. ${after.arrival_time}`);
+  }
+  if (before.dog !== after.dog) {
+    parts.push(after.dog ? 'hund er tilføjet til bookingen' : 'hund er fjernet fra bookingen');
+  }
+  if ((before.note || '') !== (after.note || '')) {
+    parts.push(after.note ? `din bemærkning er opdateret til "${after.note}"` : 'din bemærkning er fjernet');
+  }
+  if (before.total_price !== after.total_price) {
+    parts.push(`den nye totalpris er ${after.total_price.toLocaleString('da-DK')} kr.`);
+  }
+  if (parts.length === 0) {
+    return 'din booking er opdateret';
+  }
+  if (parts.length === 1) {
+    return parts[0];
+  }
+  return `${parts.slice(0, -1).join(', ')} og ${parts[parts.length - 1]}`;
+}
+
     // Send bekræftelses-SMS gennem køen, så den rigtige gæst altid opdager ændringen (F12).
     if (booking.user_sms_opt_in && booking.user_phone && booking.user_phone_verified_at) {
+      const changeSummary = formatChangedFieldsDanish(
+        {
+          arrival_time: booking.arrival_time,
+          dog: booking.dog,
+          note: booking.note,
+          total_price: booking.total_price,
+        },
+        after
+      );
       await enqueueNotification(
         {
           bookingId: booking.id,
           channel: 'sms',
           recipient: booking.user_phone,
           template: 'booking_changed',
-          body: `Din booking #${booking.id} hos QuietDesk Hotel er nu ændret: ankomst kl. ${after.arrival_time}, hund: ${after.dog ? 'ja' : 'nej'}, totalpris ${after.total_price} kr.`,
+          body: `Din booking #${booking.id} hos QuietDesk Hotel er nu bekræftet opdateret: ${changeSummary}.`,
         },
         client
       );

@@ -21,12 +21,19 @@ const {
   processInboundMessageWithAi,
 } = require('./services/conversations');
 
-const POLL_INTERVAL_MS = 1500;
+// Kortere polling-interval (400 ms) reducerer vores egen ventetid på køen.
+const POLL_INTERVAL_MS = 400;
 
 // Sender én reserveret notifikation via den rigtige kanal (SMS via Twilio; e-mail følger med Mailgun).
+// For rene én-vejs engangskoder (OTP) bruges Alphanumeric Sender ID ('QuietDesk'),
+// mens to-vejs samtaler og bookingbekræftelser altid sendes fra hotellets telefonnummer,
+// så gæsten kan svare direkte tilbage i samme SMS-tråd.
 async function dispatchNotification(notification) {
   if (notification.channel === 'sms') {
-    const result = await sendSms(notification.recipient, notification.body);
+    const smsOptions = notification.template === 'otp_verify_phone'
+      ? { senderId: 'QuietDesk' }
+      : {};
+    const result = await sendSms(notification.recipient, notification.body, smsOptions);
     await markNotificationSent(notification.id, result.sid);
     console.log(`[Worker] Sendte SMS-notifikation #${notification.id} (${result.dryRun ? 'dry-run' : result.status})`);
     return true;

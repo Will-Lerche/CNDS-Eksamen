@@ -12,23 +12,21 @@ const confirmBtn = document.getElementById('confirm-btn');
 // Læs tokenet fra fragmentet (#<token>), som browseren aldrig sender ved GET.
 const token = window.location.hash ? window.location.hash.slice(1).trim() : '';
 
+// Viser KUN felter, der rent faktisk ændres, så gæsten hurtigt kan overskue ændringen.
 function addDiffRow(label, beforeVal, afterVal) {
-  const row = document.createElement('div');
-  const changed = beforeVal !== afterVal;
+  if (beforeVal === afterVal) {
+    return;
+  }
 
+  const row = document.createElement('div');
   const strong = document.createElement('strong');
   strong.textContent = `${label}: `;
   row.appendChild(strong);
 
   const text = document.createElement('span');
-  if (changed) {
-    text.textContent = `${beforeVal}  →  ${afterVal}`;
-    text.style.color = 'var(--color-accent)';
-    text.style.fontWeight = '600';
-  } else {
-    text.textContent = `${beforeVal} (uændret)`;
-    text.className = 'muted';
-  }
+  text.textContent = `${beforeVal}  →  ${afterVal}`;
+  text.style.color = 'var(--color-accent)';
+  text.style.fontWeight = '600';
   row.appendChild(text);
   diffEl.appendChild(row);
 }

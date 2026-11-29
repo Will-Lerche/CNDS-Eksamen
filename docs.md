@@ -133,6 +133,7 @@ deploy/
 - `005_create_bookings.sql`: tabellerne `room_types`, `rooms`, `bookings` (`UNIQUE (user_id, idempotency_key)`), `booking_nights` (`UNIQUE (room_id, night)` stopper dobbeltbooking på databaseniveau) og `booking_changes` (historik til statistik)
 - `006_create_conversations_and_queue.sql`: tabellerne `conversations`, `messages` (`UNIQUE (channel, external_id)` til idempotens på Twilio `MessageSid`), `notifications` (notifikationskø for `worker.js`), `ai_actions` (AI-log og svartider) og `trusted_contacts` (betroede kontaktoplysninger til F17)
 - `007_create_pending_changes.sql`: tabellen `pending_changes` til bekræftelseslinks (F16) med `token_hash` (unik SHA-256), `changes` (jsonb), 15 minutters udløb og `used_at` (nonce)
+- `008_add_room_size_sqm.sql`: tilføjer `size_sqm` (kvadratmeter: 16, 24 og 36 m²) til `room_types`
 - Reglerne er CHECK, UNIQUE og fremmednøgler i databasen, så de gælder, selv hvis valideringen i koden springes over
 - En migration, der er merget til `main`, rettes aldrig. Ændringer laves i en ny fil med næste nummer
 
