@@ -87,8 +87,8 @@ CNDS-Eksamen/
 │   ├── services/              Logik og SQL: passwords.js, sessions.js, otp.js, bookings.js, notifications.js, conversations.js, ai.js, mistral.js, sms.js, email.js
 │   └── scripts/               Køres manuelt: migrate.js, seed.js, createStaff.js
 ├── frontend/
-│   ├── hotel/                 Sider til <domæne>: index.html, book.html, login.html, signup.html, verify.html, bookings.html, profile.html samt css/ og js/
-│   ├── admin/                 Sider til admin.<domæne>: login.html, inbox.html, conversation.html, stats.html, ai-log.html, knowledge.html samt css/ og js/
+│   ├── hotel/                 Sider til quietdesk.live: index.html, book.html, login.html, signup.html, verify.html, bookings.html, profile.html samt css/ og js/
+│   ├── admin/                 Sider til admin.quietdesk.live: login.html, inbox.html, conversation.html, stats.html, ai-log.html, knowledge.html samt css/ og js/
 │   └── shared/                Fælles for begge: api.js (hjælper til fetch) og base.css
 ├── deploy/                    Eksempler på Nginx-konfiguration. Ingen hemmeligheder
 └── tests/                     curl- og loadtest-scripts

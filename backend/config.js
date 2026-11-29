@@ -33,8 +33,8 @@ function readPublicUrl(name, developmentDefault) {
   return process.env[name] || developmentDefault;
 }
 
-// De offentlige adresser for hotellets webapp og admin, fx https://<domæne>
-// og https://admin.<domæne>. Bruges bl.a. til at tjekke Origin-headeren (CSRF).
+// De offentlige adresser for hotellets webapp og admin, fx https://quietdesk.live
+// og https://admin.quietdesk.live. Bruges bl.a. til at tjekke Origin-headeren (CSRF).
 config.publicUrl = readPublicUrl('PUBLIC_URL', `http://localhost:${config.port}`);
 config.adminUrl = readPublicUrl('ADMIN_URL', `http://admin.localhost:${config.port}`);
 

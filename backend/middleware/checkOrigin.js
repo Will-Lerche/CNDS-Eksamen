@@ -14,7 +14,7 @@ const { isAdminHost } = require('./requireAdminHost');
 // Metoder, der ændrer data. GET og HEAD må ikke ændre noget og tjekkes ikke.
 const METHODS_THAT_CHANGE_DATA = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
-// Origin består af protokol, host og port, fx "https://admin.<domæne>".
+// Origin består af protokol, host og port, fx "https://admin.quietdesk.live".
 // new URL(...).origin fjerner sti og afsluttende skråstreg fra URL'en i .env.
 const publicOrigin = new URL(config.publicUrl).origin;
 const adminOrigin = new URL(config.adminUrl).origin;

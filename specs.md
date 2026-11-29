@@ -93,7 +93,7 @@ Rækkerne bygger på fagets liste over, hvad projektet kan indeholde, suppleret 
 | Tredjeparts-API: AI-model fra Mistral, kaldt med `fetch()` over HTTPS | b | Ja |
 | E-mail med Nodemailer (SMTP) gennem Mailgun på port 2525 | a | Ja |
 | Modtagelse af e-mail fra gæsten via Mailguns inbound route (webhook) | a, b | Ja |
-| Domæne fra name.com (GitHub Student Developer Pack) med DNS hos DigitalOcean | a | Ja. Navn ÅBENT |
+| Domæne fra name.com (GitHub Student Developer Pack) med DNS hos DigitalOcean | a | Ja: `quietdesk.live` |
 | HTTPS med TLS-certifikat fra Let's Encrypt | c, d | Ja |
 | Beskyttelse af API-nøgler, passwords og data med kryptografi: bcrypt, HMAC, signerede JWT'er og AES | c, d | Ja |
 | Arkitektur, der beskytter mod angreb: firewall, admin på eget subdomæne, sikre sessioner og validering på serveren | d | Ja |
@@ -107,15 +107,15 @@ Afsnittet er et udkast og skal vedtages af gruppen (se `plan.md`). Mappestruktur
 
 ### Komponenter og dataflow
 ```
-Gæstens browser ─ HTTPS ─> <domæne>        ─┐
-Personalets browser ─ HTTPS ─> admin.<domæne> ─┤
-Twilio (SMS ind + leveringsstatus) ─ HTTPS ─>   ├─> Nginx (TLS, load balancer, cache) ─> 2 × Node/Express (PM2) ─> PostgreSQL (egen Droplet, privat netværk)
-Mailgun (e-mail ind) ─ HTTPS ─>               ─┘                                            │
-                                                                                            └─> Worker ─> Twilio API (HTTPS)
-                                                                                                       ─> Mailgun SMTP (port 2525)
-                                                                                                       ─> AI-udbyder (HTTPS)
+Gæstens browser ─ HTTPS ─> quietdesk.live           ─┐
+Personalets browser ─ HTTPS ─> admin.quietdesk.live ─┤
+Twilio (SMS ind + leveringsstatus) ─ HTTPS ─>        ├─> Nginx (TLS, load balancer, cache) ─> 2 × Node/Express (PM2) ─> PostgreSQL (egen Droplet, privat netværk)
+Mailgun (e-mail ind) ─ HTTPS ─>                     ─┘                                           │
+                                                                                                 └─> Worker ─> Twilio API (HTTPS)
+                                                                                                            ─> Mailgun SMTP (port 2525)
+                                                                                                            ─> AI-udbyder (HTTPS)
 ```
-- Nginx har to server blocks: `<domæne>` (og `www`) til hotellets webapp og `admin.<domæne>` til personalet. Begge sender videre til de to instanser af Node-appen på `127.0.0.1`
+- Nginx har to server blocks: `quietdesk.live` (og `www`) til hotellets webapp og `admin.quietdesk.live` til personalet. Begge sender videre til de to instanser af Node-appen på `127.0.0.1`
 - Databasen ligger på sin egen Droplet i samme region og VPC som app-Dropletten. Hver Node-proces forbinder over det private netværk med en connection pool (`pg.Pool`)
 - Admin-ruterne (`/api/admin/*` og admin-siderne) svarer kun, når requesten kommer ind via admin-subdomænet
 - Webhooks fra Twilio og Mailgun gemmer beskeden og svarer med det samme. Svaret til gæsten laves af en worker, der læser en kø i databasen (casens referencearkitektur)
@@ -139,14 +139,14 @@ Mailgun (e-mail ind) ─ HTTPS ─>               ─┘                        
 ### Sider
 | Host | Side | Indhold |
 |---|---|---|
-| `<domæne>` | Forside | Hotellet, værelsestyper og praktisk information |
-| `<domæne>` | Book | Datoer, værelsestype, gæster, ankomsttid, hund og bemærkning → demo-betaling → bekræftelse → evt. betroede telefonnumre og e-mailadresser med engangskode (F17) |
-| `<domæne>` | Opret profil, Log ind, Bekræft kode | Login-flowet |
-| `<domæne>` | Mine bookinger, Min profil | Se, ændre og afbestille. Kontaktoplysninger og SMS-valg |
-| `<domæne>` | Bekræft ændring | Åbnes fra linket i en SMS eller e-mail. Viser ændringen og knappen Bekræft, derefter "Ændringen er foretaget: …" (F16) |
-| `admin.<domæne>` | Log ind | Password og evt. engangskode (F14) |
-| `admin.<domæne>` | Indbakke, Samtale | Åbne samtaler, overtag og svar |
-| `admin.<domæne>` | Statistik, AI-log, Hotelviden | F13 og F7 |
+| `quietdesk.live` | Forside | Hotellet, værelsestyper og praktisk information |
+| `quietdesk.live` | Book | Datoer, værelsestype, gæster, ankomsttid, hund og bemærkning → demo-betaling → bekræftelse → evt. betroede telefonnumre og e-mailadresser med engangskode (F17) |
+| `quietdesk.live` | Opret profil, Log ind, Bekræft kode | Login-flowet |
+| `quietdesk.live` | Mine bookinger, Min profil | Se, ændre og afbestille. Kontaktoplysninger og SMS-valg |
+| `quietdesk.live` | Bekræft ændring | Åbnes fra linket i en SMS eller e-mail. Viser ændringen og knappen Bekræft, derefter "Ændringen er foretaget: …" (F16) |
+| `admin.quietdesk.live` | Log ind | Password og evt. engangskode (F14) |
+| `admin.quietdesk.live` | Indbakke, Samtale | Åbne samtaler, overtag og svar |
+| `admin.quietdesk.live` | Statistik, AI-log, Hotelviden | F13 og F7 |
 
 ### Endpoints
 | Metode | Sti | Formål | Kræver login |
@@ -225,8 +225,8 @@ Login bygges af gruppen selv med teknikkerne fra Øvelsestime 3, 10 og 11 og 11.
 **Cookie**
 | Cookie | Host | Flag |
 |---|---|---|
-| `__Host-guest` | `<domæne>` | `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, ingen `Domain`, `Max-Age` = tokenets levetid |
-| `__Host-staff` | `admin.<domæne>` | `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, ingen `Domain`, `Max-Age` = tokenets levetid |
+| `__Host-guest` | `quietdesk.live` | `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, ingen `Domain`, `Max-Age` = tokenets levetid |
+| `__Host-staff` | `admin.quietdesk.live` | `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, ingen `Domain`, `Max-Age` = tokenets levetid |
 
 `__Host-`-præfikset får browseren til at afvise cookien, hvis den ikke er `Secure`, har en `Domain` eller en anden `Path`. Cookien sendes derfor kun til præcis den host, der satte den, og gæstens cookie når aldrig admin-subdomænet. Virker `Secure` ikke i lokal udvikling, styres flaget af `NODE_ENV`, aldrig ved at fjerne det i produktion.
 
@@ -261,7 +261,7 @@ Login bygges af gruppen selv med teknikkerne fra Øvelsestime 3, 10 og 11 og 11.
 - AI ændrer aldrig selv databasen. Den foreslår en ændring som JSON med `booking_id` og nye værdier for `arrival_time`, `dog` og `note`. Andre felter afvises. Serveren tjekker, at bookingen hører til afsenderen, og validerer ændringen med de samme regler som `PATCH /api/bookings/:id`, fx at værelsestypen tillader hund
 - Tokenet i linket er 128 tilfældige bit fra `crypto.randomBytes(16)`. Kun en SHA-256-hash af tokenet gemmes i `pending_changes`. Tokenet er så tilfældigt, at det ikke kan prøves igennem, så en hemmelig nøgle som ved engangskoderne er ikke nødvendig
 - Tokenet hører til én ændring på én booking, kan kun bruges én gang (nonce) og udløber efter 15 minutter
-- Linket har formen `<domæne>/confirm-change.html#<token>`. Tokenet står efter `#`, så browseren sender det aldrig til serveren, når siden hentes. Det havner derfor ikke i Nginx' log eller i `Referer`. Sidens script sender tokenet i body til `POST /api/booking-changes/preview` og viser ændringen
+- Linket har formen `quietdesk.live/confirm-change.html#<token>`. Tokenet står efter `#`, så browseren sender det aldrig til serveren, når siden hentes. Det havner derfor ikke i Nginx' log eller i `Referer`. Sidens script sender tokenet i body til `POST /api/booking-changes/preview` og viser ændringen
 - Ændringen udføres først, når gæsten trykker Bekræft, som sender `POST /api/booking-changes/confirm`. At åbne linket (GET) ændrer aldrig noget. SMS-apps og e-mail-scannere åbner nemlig links automatisk for at vise et preview
 - Ved bekræftelse valideres ændringen igen, og den udføres i én transaktion med log i `booking_changes`. Gæsten får en bekræftelse (F12), så den rigtige gæst opdager det, hvis en anden har ændret noget
 - Linket peger altid på vores eget domæne over HTTPS. Gæster vænnes alligevel til at trykke på links i SMS'er, og den vane udnyttes ved phishing
@@ -310,7 +310,7 @@ Validering i browseren er kun for brugervenlighedens skyld. Alle regler håndhæ
 - Indeks på kolonner, der slås op ofte: `users.email`, `sessions.id`, `bookings.user_id`, `messages.external_id`
 
 ### Sikkerhed i drift
-- HTTPS med certifikat fra Let's Encrypt (Certbot) for `<domæne>`, `www` og `admin`. HTTP omdirigeres til HTTPS (Øvelsestime 10)
+- HTTPS med certifikat fra Let's Encrypt (Certbot) for `quietdesk.live`, `www` og `admin`. HTTP omdirigeres til HTTPS (Øvelsestime 10)
 - Sikkerhedsheaders sættes i Nginx: `Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff` og `Referrer-Policy`
 - Firewall: ufw på app-Dropletten åbner kun 22, 80 og 443. Begge instanser af Node-appen lytter kun på `127.0.0.1`, så de ikke kan nås uden om Nginx (11. Lektion)
 - SSH til Droplets med password. Projektet er en demo af webappen, så selve Droplets hærdes ikke yderligere

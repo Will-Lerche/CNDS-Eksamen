@@ -71,6 +71,8 @@ frontend/
 tests/
   loginGrundlag.js, aiGrundlag.js, aiSvar.js
 ecosystem.config.js
+deploy/
+  nginx/       quietdesk-http.conf, quietdesk-https.conf
 ```
 
 ## Filer
@@ -243,6 +245,19 @@ ecosystem.config.js
 ### ecosystem.config.js
 - Formål: PM2-opsætning på serveren. Starter `backend/server.js` med `NODE_ENV=production`
 
+### deploy/nginx/quietdesk-http.conf
+- Formål: Nginx på port 80. Omdirigerer alle requests til `quietdesk.live`, `www` og `admin` til samme adresse med `https://` (301). Kun `/.well-known/acme-challenge/` svarer over HTTP, med filer fra `/var/www/certbot`, så Let's Encrypt kan kontrollere domænet
+- Vigtigste funktioner: en `default_server`, der lukker forbindelsen uden svar (444), når Host-headeren ikke er et af vores navne, fx ved requests direkte til IP'en
+- Fagbegreber i filen: HTTP-statuskode 301, Host-header, HTTP-01-kontrol fra Let's Encrypt
+- Afhænger af: intet. Virker, før der findes et certifikat
+
+### deploy/nginx/quietdesk-https.conf
+- Formål: Nginx på port 443. Afslutter TLS og sender requests til Node-appen gennem `upstream opally_app` (indtil videre kun `127.0.0.1:3000`)
+- Vigtigste funktioner: server blocks for `quietdesk.live` og `admin.quietdesk.live`, der begge sender videre til appen med headerne `Host`, `X-Forwarded-For` og `X-Forwarded-Proto`. `www.quietdesk.live` omdirigeres til `quietdesk.live`, fordi `checkOrigin.js` kun godtager Origin `https://quietdesk.live`. Kun TLS 1.2 og 1.3. En `default_server` afbryder TLS-handshaket for ukendte navne (`ssl_reject_handshake`)
+- Fagbegreber i filen: reverse proxy, TLS-certifikat og certifikatkæde (`fullchain.pem`), privat nøgle, `upstream` (forberedt til load balancing), `X-Forwarded-For` og `trust proxy`
+- Afhænger af: certifikatet i `/etc/letsencrypt/live/quietdesk.live/`. Uden det fejler `nginx -t`
+- Endnu ikke med: sikkerhedsheaders, web caching og den anden instans på `127.0.0.1:3001`
+
 ### frontend/
 - `shared/base.css`: fælles grundstil for begge hosts. Farver, skrifttyper og afstande står som variabler i `:root`. Indeholder byggeklodserne `.button`, `.button-outline`, `.card`, `.tag`, `.eyebrow`, `.container`, `.site-header` og `.site-footer`. Skarpe kanter som udgangspunkt. Bruger kun systemets skrifttyper, så siderne ikke henter filer fra andre servere
 - `hotel/index.html`: hotellets forside. Statisk HTML uden JavaScript: topbjælke, sidehoved med menu, hero med en SVG-tegning af facaden, nøgletal, tre værelsestyper, en sektion om sen ankomst og kontakt efter lukketid, praktisk information og sidefod. "Hotellet" er en pladsholder for hotellets navn. Værelser og priser er fiktive og skrevet direkte i HTML'en. Praktisk information bygger på hotelviden i `backend/db/seed.sql`. Links til `book.html` og `login.html` giver 404, indtil de sider findes
@@ -282,6 +297,24 @@ To Droplets hos DigitalOcean i London med Ubuntu 24.04. De ligger i samme VPC (p
 |---|---|---|
 | App-Dropletten | `10.106.0.3` | Node-appen er ikke lagt op endnu. PostgreSQL-klienten (`psql`) er installeret til test |
 | Database-Dropletten | `10.106.0.2` | PostgreSQL 16 |
+
+### Domæne og DNS
+- Domænet `quietdesk.live` er registreret hos name.com og peger på DigitalOceans nameservere (`ns1`, `ns2` og `ns3.digitalocean.com`). DNS-zonen ligger hos DigitalOcean
+- A-records for `quietdesk.live`, `www` og `admin` peger på app-Droplettens offentlige IP
+- Testet direkte mod `ns1.digitalocean.com`: alle tre navne svarer med samme IP. Registret (RDAP) viser DigitalOceans nameservere. .live-zonen har endnu ikke lagt delegeringen ud, så navnene kan endnu ikke slås op gennem almindelige resolvere
+
+### Nginx og HTTPS
+Konfigurationen står i `deploy/nginx/`. Den er endnu ikke sat op på app-Dropletten. Sådan sættes den op (som root):
+
+1. Installér Nginx og Certbot: `apt install nginx certbot`
+2. Lav mappen til Let's Encrypts kontrolfiler: `mkdir -p /var/www/certbot`
+3. Kopiér `quietdesk-http.conf` til `/etc/nginx/sites-available/`, og link den: `ln -s /etc/nginx/sites-available/quietdesk-http.conf /etc/nginx/sites-enabled/`
+4. Fjern Ubuntus standardside, som også er `default_server` på port 80: `rm /etc/nginx/sites-enabled/default`
+5. Tjek og genindlæs: `nginx -t` og `systemctl reload nginx`
+6. Når domænet kan slås op i DNS, hentes certifikatet. Let's Encrypt henter kontrolfilen over port 80, så det virker først, når DNS peger på Dropletten:
+   `certbot certonly --webroot -w /var/www/certbot -d quietdesk.live -d www.quietdesk.live -d admin.quietdesk.live --deploy-hook "systemctl reload nginx"`
+7. Kopiér og link `quietdesk-https.conf` på samme måde som i trin 3, og kør `nginx -t` og `systemctl reload nginx` igen
+8. Test: `curl -I http://quietdesk.live` giver `301` til `https://`. `curl https://quietdesk.live/api/health` og `curl https://admin.quietdesk.live/api/health` svarer fra appen. `certbot renew --dry-run` tester fornyelsen. Certbot fornyer selv certifikatet (systemd-timer), og `--deploy-hook` genindlæser Nginx bagefter
 
 ### Database-Dropletten
 - Database `opally` med brugeren `opally_app`. Brugeren er ikke superbruger og kan ikke oprette databaser eller roller. Den må oprette tabeller i skemaet `public` (til migrationerne). Andre brugere har ingen adgang til databasen

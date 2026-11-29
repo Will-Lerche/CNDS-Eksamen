@@ -15,7 +15,8 @@ Status på arbejdet. Reglerne for filen står i `AGENTS.md`.
 - [x] Vælg database og placering (PostgreSQL på egen Droplet, afsnit 5 i `specs.md`)
 - [x] Vælg load balancing: Nginx foran to instanser af appen på app-Dropletten (afsnit 6 i `specs.md`)
 - [x] Vælg AI-udbyder (Mistral, kaldt med `fetch()`)
-- [ ] Vælg domænenavn og hotellets navn
+- [x] Vælg domænenavn (`quietdesk.live`)
+- [ ] Vælg hotellets navn
 - [ ] Afgør de åbne punkter i `AGENTS.md`
 - [ ] Test, om Dropletten kan sende e-mail gennem Mailgun på port 2525
 - [ ] Test, om Twilio-nummeret kan modtage SMS fra danske mobiler
