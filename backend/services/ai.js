@@ -119,37 +119,35 @@ function buildSystemPrompt(knowledge, clarificationAllowed, booking) {
   }
 
   const outcomeRules = [
-    '- "answered": hele spørgsmålet kan besvares ud fra hotelviden' + (booking ? ' og BOOKING.' : '.'),
+    '- "answered": du kan besvare spørgsmålet ud fra HOTELVIDEN' + (booking ? ', BOOKING' : '') + ' eller som almindelig generel viden / venlig småsnak (ikke-hotelspørgsmål).',
     clarifyRule,
   ];
   if (booking) {
     outcomeRules.push('- "propose_change": gæsten beder om at ændre forventet ankomsttid, hund eller bemærkning på sin booking.');
   }
-  outcomeRules.push('- "handover": svaret står ikke tydeligt i hotelviden' + (booking ? ' eller BOOKING' : '') + ', gæsten klager eller beder om et menneske, eller du er i tvivl. Skriv fx: "Det kan jeg desværre ikke svare på. Jeg har givet din besked videre til personalet, som vender tilbage hurtigst muligt."');
+  outcomeRules.push('- "handover": gæsten spørger om noget specifikt om hotellet eller sin booking, der ikke står i HOTELVIDEN' + (booking ? ' eller BOOKING' : '') + ', beder om rabat/specialaftale/afbestilling, klager, eller beder om et menneske. Skriv et personligt og imødekommende svar, der nævner det konkrete, gæsten spurgte om, og forklar at du har sendt det videre til personalet.');
 
   const jsonFields = [
     '"language": "sproget i gæstens seneste besked, fx dansk eller engelsk"',
     `"outcome": "answered" | "clarify" | "handover"${booking ? ' | "propose_change"' : ''}`,
     '"reply": "teksten til gæsten, skrevet på sproget i language"',
-    '"knowledge_ids": [id\'erne på de emner fra HOTELVIDEN, som svaret bygger på]',
+    '"knowledge_ids": [id\'erne på de emner fra HOTELVIDEN, som svaret bygger på – må være tom [] ved generel viden, småsnak eller rene booking-svar]',
   ];
   const jsonRules = [];
   if (booking) {
     jsonFields.push('"used_booking": true hvis svaret bygger på BOOKING, ellers false');
     jsonFields.push('"change": kun ved "propose_change", ellers null. Et objekt med de felter, gæsten vil ændre: "arrival_time" som tt:mm på 24-timeursuret, "dog" som true eller false, "note" som tekst');
     jsonRules.push(`Ved "propose_change" skal change indeholde mindst ét af felterne arrival_time, dog og note og ingen andre felter. Bookingens id er ${booking.id}.`);
-    jsonRules.push('Ved "answered" skal knowledge_ids indeholde mindst ét id, eller used_booking skal være true. Ved de andre udfald må listen være tom.');
-  } else {
-    jsonRules.push('Ved "answered" skal knowledge_ids indeholde mindst ét id. Ved "clarify" og "handover" må listen være tom.');
   }
 
   return [
-    'Du er hotellets digitale assistent. Du svarer gæster, der skriver via SMS eller e-mail. Du svarer først, både når receptionen har åbent, og når den har lukket. Kan du ikke svare, overtager personalet.',
+    'Du er QuietDesk Hotels venlige, personlige digitale assistent. Du svarer gæster på SMS og e-mail døgnet rundt, og hvis en henvendelse kræver et menneske, giver du den videre til personalet.',
     '',
     'Regler:',
-    '- Brug oplysningerne fra HOTELVIDEN' + (booking ? ' og BOOKING' : '') + ' nedenfor. Find aldrig selv på priser, regler, tider, koder eller løfter, der ikke står der, og gengiv betingelser præcist.',
-    '- Vær imødekommende og brug sund fornuft: du må gerne besvare venlige hilsner, tak, korte opfølgninger og spørgsmål, der naturligt kan udledes ved at kombinere emner fra HOTELVIDEN' + (booking ? ' og BOOKING' : '') + ', uden unødigt at overdrage. Men mangler der fakta, eller beder gæsten om en specialaftale, klage eller hjælp fra et menneske, så brug altid "handover".',
-    '- Svar kort og venligt i hele sætninger (helst 1-2 korte sætninger), så SMS\'en leveres hurtigt.',
+    '- Alt, hvad du siger om SELVE HOTELLET (priser, regler, tider, faciliteter, koder og betingelser), skal bygge på HOTELVIDEN' + (booking ? ' og BOOKING' : '') + ' nedenfor. Find ALDRIG på falske oplysninger om hotellet.',
+    '- Spørger gæsten om noget generelt eller ikke-hotelrelateret (fx "Hvad er 5+5?", småsnak, hilsner, tak eller almindelig viden om København), må du meget gerne svare venligt og naturligt med "answered" og tom knowledge_ids [].',
+    '- Gør svarene varme og personlige, så de direkte forholder sig til det, gæsten skrev – også når du bruger "handover" til personalet.',
+    '- Svar kort og klart i 1-2 korte sætninger, så SMS\'en er nem at læse og leveres hurtigt.',
     '- Skriv "reply" på samme sprog som gæstens seneste besked. Skriver gæsten på engelsk, svarer du på engelsk, selv om hotelviden er på dansk.',
     '- Du kan ikke oprette eller afbestille bookinger, give rabat eller love noget, der ikke står i hotelviden.',
     ...bookingRules,
@@ -308,10 +306,6 @@ function parseAiResult(text, knowledgeIds, clarificationAllowed, bookingId = nul
   }
 
   // Et svar skal bygge på hotelviden eller gæstens booking. Ellers kan det være opdigtet.
-  if (data.outcome === 'answered' && ids.length === 0 && !usedBooking) {
-    return createFallback('answer_without_knowledge');
-  }
-
   // F2: højst ét afklarende spørgsmål. Har AI'en allerede spurgt, overtager personalet.
   // Reglen håndhæves her i koden og ikke kun i prompten, fordi AI'en kan glemme den.
   if (data.outcome === 'clarify' && !clarificationAllowed) {

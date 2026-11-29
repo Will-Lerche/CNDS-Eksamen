@@ -48,7 +48,49 @@ INSERT INTO hotel_knowledge (topic, text) VALUES
    'Hele hotellet er røgfrit, også værelserne. Rygning er tilladt i gården bag hotellet. Ved rygning på værelset opkræves et rengøringsgebyr på 1.500 kr.'),
 
   ('Hjælp om natten',
-   'Der er ingen personale på hotellet om natten. Ved akut sygdom, brand eller fare ringer gæsten 112. Ved andre problemer om natten, fx hvis nøglekortet ikke virker, giver den digitale assistent henvendelsen videre til personalet, som får besked med det samme.')
+   'Der er ingen personale på hotellet om natten. Ved akut sygdom, brand eller fare ringer gæsten 112. Ved andre problemer om natten, fx hvis nøglekortet ikke virker, giver den digitale assistent henvendelsen videre til personalet, som får besked med det samme.'),
+
+  ('Værelsestyper og størrelser',
+   'Hotellet har 24 værelser i alt: Enkeltværelse (16 m², 1 gæst, 895 kr./nat, ikke hund), Dobbeltværelse (24 m², op til 2 gæster, 1.195 kr./nat, hund tilladt) og Familieværelse (36 m², op til 4 gæster, 1.695 kr./nat, hund tilladt). Alle værelser har eget bad, mørklægningsgardiner og skrivebord.'),
+
+  ('Cykeludlejning',
+   'Hotellet udlejer klassiske bycykler for 125 kr. pr. dag (inkl. lås og cykelhjelm). Cykler reserveres i receptionen i åbningstiden kl. 7-22 og afleveres i gårdhaven senest kl. 22.'),
+
+  ('Sauna og gårdhave',
+   'I den grønne gårdhave bag hotellet findes en lille nordisk cedertræs-sauna, som er gratis for hotellets gæster mellem kl. 7-21. Håndklæder og badekåber kan lånes gratis i receptionen. Gårdhaven er åben for gæster kl. 7-22.'),
+
+  ('Fitness og løberuter',
+   'Hotellet har ikke eget fitnesscenter, men gæster får 50 % rabat på dagsbillet hos Vesterbro Fitness 300 meter herfra (spørg efter rabatkort i receptionen). Søerne ligger 800 meter væk og er ideelle til en morgentur på 6 km.'),
+
+  ('Kaffelounge og bar',
+   'I lobbyen er der gratis filterkaffe, te og filtreret vand hele døgnet. Hotellets lille vin- og ølbar i stueetagen har åbent kl. 16-22 med danske specialøl, naturvin og lette snacks.'),
+
+  ('Minibar og køleskab',
+   'Der er ikke minibar på værelserne, men alle Dobbelt- og Familieværelser har et lille tomt køleskab til egne drikkevarer. Is og kolde drikke kan købes i lobbybaren kl. 7-22.'),
+
+  ('Børn, babyseng og ekstra opredning',
+   'Børn under 3 år bor gratis i forældrenes seng. En babyseng kan lånes gratis på Dobbelt- og Familieværelser – skriv det gerne som bemærkning i bookingen. Ekstra opredning koster 250 kr. pr. nat og tilbydes kun på Familieværelser.'),
+
+  ('Allergivenlige værelser og puder',
+   'Alle dyner og puder er allergivenlige (fiberfyld uden dun), og alle værelser har trægulve uden gulvtæpper. Ekstra puder eller et ekstra tæppe kan hentes i receptionen kl. 7-22 eller bestilles via bemærkning på bookingen.'),
+
+  ('Vaskeservice, strygejern og hårtørrer',
+   'Alle værelser har hårtørrer. Strygejern og strygebræt kan lånes gratis i receptionen. Tøjvask afleveres i receptionen før kl. 9 og leveres tilbage samme aften kl. 19 (180 kr. pr. vaskepose).'),
+
+  ('Elevator og tilgængelighed',
+   'Hotellet har elevator til alle tre etager samt rampe ved hovedindgangen. Vi har to ekstra rummelige Dobbeltværelser i stueetagen med niveaufri adgang til bad – angiv behovet i bemærkningen ved booking.'),
+
+  ('Arbejde og møder',
+   'Alle værelser har skrivebord og hurtigt fiber-WiFi. Lobbyen har stille arbejdspladser med stikkontakter hele døgnet. Hotellet har et lille mødelokale til 6 personer, som kan lejes for 600 kr. pr. halve dag gennem receptionen.'),
+
+  ('Kvarteret og spisesteder',
+   'Hotellet ligger på Vesterbrogade 42, 10 minutters gang fra Hovedbanegården, Tivoli og Kødbyen. Inden for 5 minutters gang ligger flere bagerier, specialkaffebarer, supermarkeder (åbent til kl. 22) og restauranter i alle prisklasser.'),
+
+  ('Glemte sager',
+   'Glemte ejendele opbevares i receptionen i 3 måneder. Skriv til os med værelsesnummer og beskrivelse, så finder vi dem frem. Vi sender gerne mod betaling af porto.'),
+
+  ('Betaling og faktura',
+   'Opholdet betales ved booking eller check-in med Visa, Mastercard eller MobilePay. Vi udsteder naturligvis firmafaktura med CVR-nummer – send blot firmaoplysningerne til os eller oplys dem i receptionen.')
 ON CONFLICT (topic) DO NOTHING;
 
 -- Fiktive værelsestyper (3 typer, 24 værelser i alt).

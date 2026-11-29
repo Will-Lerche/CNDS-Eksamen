@@ -54,7 +54,7 @@ async function loadPreview() {
   try {
     const data = await window.OpallyApi.apiRequest('POST', '/api/booking-changes/preview', { token });
     const b = data.booking;
-    subtitleEl.textContent = `Booking #${b.id} · ${b.room_type_name} (værelse ${b.room_number}) · ${b.check_in} til ${b.check_out}`;
+    subtitleEl.textContent = `${b.room_type_name} (værelse ${b.room_number}) · ${b.check_in} til ${b.check_out}`;
     renderDiff(data.before, data.after);
     confirmActions.hidden = false;
   } catch (err) {
@@ -72,7 +72,7 @@ confirmBtn.addEventListener('click', async () => {
     renderDiff(data.before, data.after);
     window.OpallyApi.showMessage(
       messageEl,
-      `Booking #${data.booking_id} er nu opdateret.`,
+      `Dit ophold (${data.room_type_name}) er nu opdateret.`,
       'success'
     );
     confirmActions.hidden = true;
