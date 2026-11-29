@@ -20,6 +20,9 @@ const config = {
   // Nginx (reverse proxy), og firewallen holder port 3000 lukket.
   host: '127.0.0.1',
   port: Number(process.env.PORT) || 3000,
+  // Navn på instansen (fx app-1 eller app-2). Sendes i X-Instance-headeren,
+  // så man under loadtest kan se, hvordan Nginx fordeler requests.
+  instanceName: process.env.INSTANCE_NAME || 'app-1',
 };
 
 config.isProduction = config.nodeEnv === 'production';
@@ -55,6 +58,10 @@ config.jwtSecret = readJwtSecret();
 // Hemmelig nøgle til HMAC-SHA256 af engangskoder (OTP). Valgfri ved opstart,
 // men kræves når engangskoder udstedes eller verificeres i services/otp.js.
 config.otpSecret = process.env.OTP_SECRET || null;
+
+// 32-byte (64 hex-tegn) symmetrisk nøgle til AES-256-GCM kryptering af følsomme
+// felter (fx nøgleboksens dørkode). Valgfri ved opstart, kræves i services/crypto.js.
+config.dataEncryptionKey = process.env.DATA_ENCRYPTION_KEY || null;
 
 // Forbindelse til PostgreSQL, fx postgresql://bruger:password@host:5432/database.
 // Lokalt peger den på 127.0.0.1. På serveren peger den på database-Droplettens

@@ -8,6 +8,7 @@ const { AppError } = require('../errors');
 const { answerGuest } = require('./ai');
 const { enqueueNotification } = require('./notifications');
 const { createPendingChange } = require('./pendingChanges');
+const { isEncryptionConfigured, decryptText } = require('./crypto');
 
 // Gemmer en indgående besked fra Twilio eller Mailgun i databasen (idempotent).
 // Hvis samme (channel, external_id) allerede findes, oprettes der ingen dublet.
@@ -105,7 +106,8 @@ async function findVerifiedBookingForContact(channel, contact) {
        b.dog,
        b.note,
        b.total_price,
-       b.status
+       b.status,
+       b.door_code_encrypted
      FROM bookings b
      JOIN users u ON u.id = b.user_id
      WHERE b.status = 'confirmed'
@@ -130,8 +132,18 @@ async function findVerifiedBookingForContact(channel, contact) {
     return null;
   }
   // PostgreSQL bigint returneres som tekststreng af pg-driveren, men services/ai.js
-  // kræver et JavaScript-heltal som booking.id.
-  return { ...row, id: Number(row.id) };
+  // kræver et JavaScript-heltal som booking.id. Dørkoden dekrypteres kun her til
+  // en bekræftet kontaktoplysning (F3 + AES-256-GCM).
+  let doorCode = null;
+  if (row.door_code_encrypted && isEncryptionConfigured()) {
+    try {
+      doorCode = decryptText(row.door_code_encrypted);
+    } catch (err) {
+      console.error('Kunne ikke dekryptere dørkode:', err.message);
+    }
+  }
+  const { door_code_encrypted: _enc, ...bookingFields } = row;
+  return { ...bookingFields, id: Number(row.id), door_code: doorCode };
 }
 
 // Finder næste ubehandlede indgående gæstebesked på en samtale, hvor personalet

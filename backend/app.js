@@ -6,6 +6,7 @@ const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 
+const { config } = require('./config');
 const { isAdminHost } = require('./middleware/requireAdminHost');
 const checkOrigin = require('./middleware/checkOrigin');
 const { globalApiLimiter } = require('./middleware/rateLimits');
@@ -34,6 +35,13 @@ app.set('trust proxy', 'loopback');
 
 // Fjerner headeren "X-Powered-By: Express", så svaret ikke afslører teknologien.
 app.disable('x-powered-by');
+
+// Sætter headeren X-Instance (fx app-1 eller app-2), så man ved loadtest og
+// failover kan se, hvilken Node-instans Nginx sendte requesten til.
+app.use((req, res, next) => {
+  res.set('X-Instance', config.instanceName);
+  next();
+});
 
 // Middleware, der læser requestens body. Grænsen på 10 kB beskytter mod meget
 // store requests, der kan bruges til at overbelaste serveren.

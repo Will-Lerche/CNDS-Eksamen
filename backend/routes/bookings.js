@@ -6,6 +6,7 @@
 const express = require('express');
 const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
+const { otpSendLimiter } = require('../middleware/rateLimits');
 const {
   validateCreateBooking,
   validateUpdateBooking,
@@ -18,6 +19,12 @@ const {
   updateUserBooking,
   cancelUserBooking,
 } = require('../services/bookings');
+const {
+  listTrustedContacts,
+  addTrustedPhoneContact,
+  verifyTrustedContact,
+  removeTrustedContact,
+} = require('../services/trustedContacts');
 
 const router = express.Router();
 
@@ -75,6 +82,52 @@ router.delete('/:id', async (req, res, next) => {
     const bookingId = validateBookingId(req.params.id);
     const booking = await cancelUserBooking(req.user.id, bookingId);
     res.status(200).json({ booking });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/bookings/:id/trusted-contacts – henter betroede kontakter på egen booking (F17).
+router.get('/:id/trusted-contacts', async (req, res, next) => {
+  try {
+    const bookingId = validateBookingId(req.params.id);
+    const contacts = await listTrustedContacts(req.user.id, bookingId);
+    res.status(200).json({ contacts });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/bookings/:id/trusted-contacts – tilføjer et betroet telefonnummer og sender OTP (F17).
+router.post('/:id/trusted-contacts', otpSendLimiter, async (req, res, next) => {
+  try {
+    const bookingId = validateBookingId(req.params.id);
+    const contact = await addTrustedPhoneContact(req.user.id, bookingId, req.body && req.body.contact);
+    res.status(201).json({ contact });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/bookings/:id/trusted-contacts/:contact_id/verify – bekræfter med 6-cifret kode (F17).
+router.post('/:id/trusted-contacts/:contact_id/verify', async (req, res, next) => {
+  try {
+    const bookingId = validateBookingId(req.params.id);
+    const contactId = validateBookingId(req.params.contact_id);
+    const contact = await verifyTrustedContact(req.user.id, bookingId, contactId, req.body && req.body.code);
+    res.status(200).json({ contact });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/bookings/:id/trusted-contacts/:contact_id – fjerner en betroet kontakt (F17).
+router.delete('/:id/trusted-contacts/:contact_id', async (req, res, next) => {
+  try {
+    const bookingId = validateBookingId(req.params.id);
+    const contactId = validateBookingId(req.params.contact_id);
+    await removeTrustedContact(req.user.id, bookingId, contactId);
+    res.status(204).end();
   } catch (err) {
     next(err);
   }
