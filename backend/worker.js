@@ -11,6 +11,7 @@
 
 const pool = require('./db/pool');
 const { sendSms } = require('./services/sms');
+const { sendEmail } = require('./services/email');
 const {
   claimNextQueuedNotification,
   markNotificationSent,
@@ -24,7 +25,24 @@ const {
 // Kortere polling-interval (400 ms) reducerer vores egen ventetid på køen.
 const POLL_INTERVAL_MS = 400;
 
-// Sender én reserveret notifikation via den rigtige kanal (SMS via Twilio; e-mail følger med Mailgun).
+// Vælger et pænt dansk emnefelt ud fra notifikationens template.
+function getEmailSubject(template) {
+  if (template === 'staff_handover_alert') {
+    return 'Ny overdraget gæstesamtale – QuietDesk Admin';
+  }
+  if (template === 'booking_created') {
+    return 'Bekræftelse på din booking – QuietDesk Hotel';
+  }
+  if (template === 'booking_changed') {
+    return 'Din booking er opdateret – QuietDesk Hotel';
+  }
+  if (template === 'booking_cancelled') {
+    return 'Din booking er afbestilt – QuietDesk Hotel';
+  }
+  return 'Svar fra QuietDesk Hotel';
+}
+
+// Sender én reserveret notifikation via den rigtige kanal (SMS via Twilio eller e-mail via Mailgun).
 // For rene én-vejs engangskoder (OTP) bruges Alphanumeric Sender ID ('QuietDesk'),
 // mens to-vejs samtaler og bookingbekræftelser altid sendes fra hotellets telefonnummer,
 // så gæsten kan svare direkte tilbage i samme SMS-tråd.
@@ -39,8 +57,15 @@ async function dispatchNotification(notification) {
     return true;
   }
 
-  // E-mail (Mailgun SMTP) kobles på, når services/email.js tilføjes.
-  await markNotificationFailed(notification.id, 'E-mail-afsendelse er endnu ikke sat op');
+  if (notification.channel === 'email') {
+    const subject = getEmailSubject(notification.template);
+    const result = await sendEmail(notification.recipient, subject, notification.body);
+    await markNotificationSent(notification.id, result.messageId);
+    console.log(`[Worker] Sendte e-mail-notifikation #${notification.id} (${result.dryRun ? 'dry-run' : 'sent'})`);
+    return true;
+  }
+
+  await markNotificationFailed(notification.id, `Ukendt kanal: ${notification.channel}`);
   return false;
 }
 

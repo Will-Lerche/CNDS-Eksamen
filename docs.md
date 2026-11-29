@@ -135,6 +135,7 @@ deploy/
 - `007_create_pending_changes.sql`: tabellen `pending_changes` til bekræftelseslinks (F16) med `token_hash` (unik SHA-256), `changes` (jsonb), 15 minutters udløb og `used_at` (nonce)
 - `008_add_room_size_sqm.sql`: tilføjer `size_sqm` (kvadratmeter: 16, 24 og 36 m²) til `room_types`
 - `009_create_crypto_rate_limits_and_trusted_otp.sql`: tilføjer `bookings.door_code_encrypted` (AES-256-GCM), `rate_limits` (delte rate-limit-tællere til load balancing) og `verify_trusted_contact` + `target_id` i `otp_codes`
+- `010_create_webhook_nonces.sql`: tabellen `webhook_nonces` (`token` PRIMARY KEY) til at afvise genafspillede Mailgun-webhooks (replay attacks)
 - Reglerne er CHECK, UNIQUE og fremmednøgler i databasen, så de gælder, selv hvis valideringen i koden springes over
 - En migration, der er merget til `main`, rettes aldrig. Ændringer laves i en ny fil med næste nummer
 
@@ -393,6 +394,7 @@ deploy/
 | GET, POST, PUT | `/api/admin/knowledge` | Læs, opret og opdatér hotellets godkendte viden | Personale | `backend/routes/admin/knowledge.js` |
 | POST | `/webhooks/twilio/sms` | Modtager indgående SMS fra Twilio og svarer med tomt TwiML | Twilio-signatur | `backend/routes/webhooks.js` |
 | POST | `/webhooks/twilio/status` | Modtager leveringsstatus for udgående SMS fra Twilio | Twilio-signatur | `backend/routes/webhooks.js` |
+| POST | `/webhooks/mailgun/inbound` | Modtager indgående e-mail fra Mailgun med HMAC-SHA256 og nonce-tjek | Mailgun-signatur + nonce | `backend/routes/webhooks.js` |
 
 ## Data
 Hvad der gemmes, hvor det gemmes, og hvad der er krypteret eller hashet.
@@ -412,6 +414,7 @@ Hvilke API'er appen kalder, hvad de bruges til, og hvordan fejl og ventetid hån
 |---|---|---|---|---|
 | Mistral (`api.mistral.ai`) | AI-svar og forslag til ændringer til gæsten (endnu ikke koblet på et flow) | HTTPS POST med JSON. Nøglen fra `AI_API_KEY` i `Authorization: Bearer` | Timeout efter 15 sekunder. HTTP-fejl og netværksfejl kastes som fejl med forklaring | `backend/services/mistral.js` |
 | Twilio (`api.twilio.com`) | Sender udgående SMS og leverer indgående SMS samt leveringsstatus via webhooks | HTTPS POST med HTTP Basic Auth udadtil og `X-Twilio-Signature` (HMAC-SHA1) indadtil | Validering af E.164 og længde før kald. Ugyldig webhook-signatur afvises med `403`. `SMS_DRY_RUN=true` simulerer uden kald | `backend/services/sms.js`, `backend/routes/webhooks.js` |
+| Mailgun (SMTP port 2525 + Inbound Route) | Sender e-mails (svar, bekræftelser, nattevagt-advarsel) og modtager indgående gæste-e-mails | SMTP med STARTTLS på port 2525 (da DigitalOcean blokerer 25/465/587) og HTTPS POST med HMAC-SHA256 + `webhook_nonces` indadtil | Afviser gamle timestamps (> 5 min), ugyldig signatur og genbrugte tokens med `403`. `EMAIL_DRY_RUN=true` simulerer lokalt | `backend/services/email.js`, `backend/routes/webhooks.js` |
 
 ## Drift
 Server, proceshåndtering, domæne, certifikat, og hvordan en ny version lægges op.

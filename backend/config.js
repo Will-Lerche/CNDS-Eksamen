@@ -87,4 +87,19 @@ config.twilio = {
 // så udvikling og test ikke bruger credits.
 config.smsDryRun = process.env.SMS_DRY_RUN === 'true';
 
+// Mailgun SMTP-oplysninger (port 2525, fordi DigitalOcean blokerer 25, 465 og 587)
+// samt signing key til HMAC-verifikation af indgående e-mail-webhooks.
+config.mailgun = {
+  smtpHost: process.env.MAILGUN_SMTP_HOST || null,
+  smtpPort: Number(process.env.MAILGUN_SMTP_PORT) || 2525,
+  smtpUser: process.env.MAILGUN_SMTP_USER || null,
+  smtpPassword: process.env.MAILGUN_SMTP_PASSWORD || null,
+  webhookSigningKey: process.env.MAILGUN_WEBHOOK_SIGNING_KEY || null,
+  mailFrom: process.env.MAIL_FROM || 'QuietDesk Hotel <kontakt@quietdesk.live>',
+  staffNotifyEmail: process.env.STAFF_NOTIFY_EMAIL || null,
+};
+
+// Når EMAIL_DRY_RUN=true, simuleres udgående e-mails lokalt uden Mailgun-konto.
+config.emailDryRun = process.env.EMAIL_DRY_RUN === 'true';
+
 module.exports = { config, requireEnv };

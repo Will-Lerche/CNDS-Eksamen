@@ -4,6 +4,7 @@
 
 const crypto = require('crypto');
 const pool = require('../db/pool');
+const { config } = require('../config');
 const { AppError } = require('../errors');
 const { answerGuest } = require('./ai');
 const { enqueueNotification } = require('./notifications');
@@ -281,6 +282,32 @@ async function processInboundMessageWithAi(conversationId, messageId) {
       },
       client
     );
+
+    // 5. F6: Ved overdragelse uden for receptionens åbningstid (kl. 22-07 dansk tid)
+    // lægges en notifikations-e-mail til nattevagten i køen, hvis STAFF_NOTIFY_EMAIL er sat.
+    if (finalOutcome === 'handover' && config.mailgun.staffNotifyEmail) {
+      const hourCph = Number(
+        new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Europe/Copenhagen',
+          hour: '2-digit',
+          hour12: false,
+        }).format(new Date())
+      );
+      const isOutsideOpeningHours = hourCph < 7 || hourCph >= 22;
+      if (isOutsideOpeningHours) {
+        const adminBase = config.adminUrl.replace(/\/+$/, '');
+        await enqueueNotification(
+          {
+            conversationId,
+            channel: 'email',
+            recipient: config.mailgun.staffNotifyEmail,
+            template: 'staff_handover_alert',
+            body: `En gæstesamtale (#${conversationId}) er overdraget til personalet uden for åbningstid.\n\nÅbn samtalen i admin-panelet: ${adminBase}/conversation.html?id=${conversationId}`,
+          },
+          client
+        );
+      }
+    }
 
     await client.query('COMMIT');
     return { outcome: finalOutcome, nextStatus, correlationId, totalMs };
