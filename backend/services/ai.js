@@ -37,6 +37,7 @@ const BOOKING_FIELDS = [
   { name: 'note', label: 'Bemærkning' },
   { name: 'total_price', label: 'Pris i alt (kr.)' },
   { name: 'status', label: 'Status' },
+  { name: 'door_code', label: 'Kode til nøgleboks' },
 ];
 
 // Et svar sendes som SMS eller e-mail. En SMS på 160 tegn er én besked, så

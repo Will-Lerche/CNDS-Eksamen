@@ -74,14 +74,175 @@ function buildBookingCard(booking) {
     editToggleBtn.className = 'button button-outline';
     editToggleBtn.textContent = 'Ændr booking';
 
+    const trustedToggleBtn = document.createElement('button');
+    trustedToggleBtn.type = 'button';
+    trustedToggleBtn.className = 'button button-outline';
+    trustedToggleBtn.textContent = 'Betroede telefonnumre';
+
     const cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
     cancelBtn.className = 'button button-outline';
     cancelBtn.textContent = 'Afbestil';
 
     actions.appendChild(editToggleBtn);
+    actions.appendChild(trustedToggleBtn);
     actions.appendChild(cancelBtn);
     body.appendChild(actions);
+
+    // Panel til betroede telefonnumre (F17) med 6-cifret SMS-bekræftelse
+    const trustedPanel = document.createElement('div');
+    trustedPanel.className = 'booking-edit-panel';
+    trustedPanel.hidden = true;
+
+    const trustedIntro = document.createElement('p');
+    trustedIntro.className = 'muted';
+    trustedIntro.style.fontSize = '0.9rem';
+    trustedIntro.textContent =
+      'Tilføj en medrejsendes telefonnummer. De modtager en 6-cifret SMS-kode, og derefter kan de også spørge om bookingen på SMS.';
+    trustedPanel.appendChild(trustedIntro);
+
+    const trustedListEl = document.createElement('div');
+    trustedListEl.style.display = 'grid';
+    trustedListEl.style.gap = '0.5rem';
+    trustedListEl.style.marginBottom = '0.85rem';
+    trustedPanel.appendChild(trustedListEl);
+
+    const addTrustedForm = document.createElement('form');
+    addTrustedForm.style.display = 'flex';
+    addTrustedForm.style.flexWrap = 'wrap';
+    addTrustedForm.style.gap = '0.5rem';
+
+    const phoneInput = document.createElement('input');
+    phoneInput.type = 'tel';
+    phoneInput.placeholder = '+4512345678';
+    phoneInput.required = true;
+    phoneInput.style.flex = '1';
+    phoneInput.style.minWidth = '180px';
+    phoneInput.style.padding = '0.55rem 0.75rem';
+    phoneInput.style.border = '1px solid var(--color-border)';
+
+    const addPhoneBtn = document.createElement('button');
+    addPhoneBtn.type = 'submit';
+    addPhoneBtn.className = 'button';
+    addPhoneBtn.textContent = 'Tilføj & send kode';
+
+    addTrustedForm.append(phoneInput, addPhoneBtn);
+    trustedPanel.appendChild(addTrustedForm);
+    body.appendChild(trustedPanel);
+
+    async function loadTrustedList() {
+      trustedListEl.textContent = 'Henter...';
+      try {
+        const res = await window.OpallyApi.apiRequest('GET', `/api/bookings/${booking.id}/trusted-contacts`);
+        trustedListEl.textContent = '';
+        if (res.contacts.length === 0) {
+          const empty = document.createElement('span');
+          empty.className = 'muted';
+          empty.style.fontSize = '0.88rem';
+          empty.textContent = 'Ingen betroede telefonnumre tilføjet endnu.';
+          trustedListEl.appendChild(empty);
+          return;
+        }
+        for (const c of res.contacts) {
+          const row = document.createElement('div');
+          row.style.display = 'flex';
+          row.style.flexWrap = 'wrap';
+          row.style.alignItems = 'center';
+          row.style.justifyContent = 'space-between';
+          row.style.gap = '0.5rem';
+          row.style.padding = '0.55rem 0.75rem';
+          row.style.background = 'var(--color-bg)';
+          row.style.border = '1px solid var(--color-border)';
+
+          const left = document.createElement('span');
+          left.textContent = `${c.contact} · ${c.verified_at ? 'Bekræftet' : 'Afventer kode'}`;
+          row.appendChild(left);
+
+          const right = document.createElement('div');
+          right.style.display = 'flex';
+          right.style.gap = '0.4rem';
+          right.style.alignItems = 'center';
+
+          if (!c.verified_at) {
+            const codeInput = document.createElement('input');
+            codeInput.type = 'text';
+            codeInput.inputMode = 'numeric';
+            codeInput.maxLength = 6;
+            codeInput.placeholder = '6-cifret kode';
+            codeInput.style.width = '115px';
+            codeInput.style.padding = '0.35rem 0.5rem';
+            codeInput.style.border = '1px solid var(--color-border)';
+
+            const verifyBtn = document.createElement('button');
+            verifyBtn.type = 'button';
+            verifyBtn.className = 'button';
+            verifyBtn.style.padding = '0.35rem 0.7rem';
+            verifyBtn.textContent = 'Bekræft';
+            verifyBtn.addEventListener('click', async () => {
+              window.OpallyApi.hideMessage(messageEl);
+              try {
+                await window.OpallyApi.apiRequest(
+                  'POST',
+                  `/api/bookings/${booking.id}/trusted-contacts/${c.id}/verify`,
+                  { code: codeInput.value.trim() }
+                );
+                window.OpallyApi.showMessage(messageEl, `${c.contact} er nu bekræftet!`, 'success');
+                await loadTrustedList();
+              } catch (err) {
+                window.OpallyApi.showMessage(messageEl, err.message, 'error');
+              }
+            });
+            right.append(codeInput, verifyBtn);
+          }
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'button button-outline';
+          delBtn.style.padding = '0.35rem 0.7rem';
+          delBtn.textContent = 'Fjern';
+          delBtn.addEventListener('click', async () => {
+            window.OpallyApi.hideMessage(messageEl);
+            try {
+              await window.OpallyApi.apiRequest('DELETE', `/api/bookings/${booking.id}/trusted-contacts/${c.id}`);
+              await loadTrustedList();
+            } catch (err) {
+              window.OpallyApi.showMessage(messageEl, err.message, 'error');
+            }
+          });
+          right.appendChild(delBtn);
+
+          row.appendChild(right);
+          trustedListEl.appendChild(row);
+        }
+      } catch (err) {
+        trustedListEl.textContent = err.message;
+      }
+    }
+
+    trustedToggleBtn.addEventListener('click', () => {
+      trustedPanel.hidden = !trustedPanel.hidden;
+      if (!trustedPanel.hidden) {
+        loadTrustedList();
+      }
+    });
+
+    addTrustedForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      window.OpallyApi.hideMessage(messageEl);
+      addPhoneBtn.disabled = true;
+      try {
+        await window.OpallyApi.apiRequest('POST', `/api/bookings/${booking.id}/trusted-contacts`, {
+          contact: phoneInput.value.trim(),
+        });
+        phoneInput.value = '';
+        window.OpallyApi.showMessage(messageEl, 'Betroet nummer tilføjet – 6-cifret SMS-kode er sendt!', 'success');
+        await loadTrustedList();
+      } catch (err) {
+        window.OpallyApi.showMessage(messageEl, err.message, 'error');
+      } finally {
+        addPhoneBtn.disabled = false;
+      }
+    });
 
     // Inline redigeringsformular (ankomsttid, hund, bemærkning)
     const editPanel = document.createElement('form');

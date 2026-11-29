@@ -52,7 +52,7 @@ Status på arbejdet. Reglerne for filen står i `AGENTS.md`.
 - [ ] Tjek antallet af vCPU'er på app-Dropletten med `nproc`
 - [ ] PM2: start `server.js` to gange på port 3000 og 3001 og `worker.js` én gang i `ecosystem.config.js`
 - [ ] Nginx: `upstream` med `127.0.0.1:3000` og `127.0.0.1:3001`
-- [ ] `trust proxy` sat til `loopback` i Express
+- [x] `trust proxy` sat til `loopback` i Express
 - [ ] Rate limiterens tællere i PostgreSQL
 - [ ] Headeren `X-Instance` ud fra `INSTANCE_NAME`
 - [ ] Loadtest med én og to instanser, og failover-test med `pm2 stop`
@@ -102,20 +102,20 @@ Login, engangskoder og AI-svar er tilføjet. Resten tilføjes, når `specs.md` e
 - [x] Tjek AI'ens JSON-svar på serveren. Ugyldigt svar, timeout eller fejl fra Mistral giver overdragelse
 - [ ] Falsk AI til loadtest og udvikling uden nøgle, så loadtesten ikke rammer Mistral
 - [ ] Testscript med 10-15 spørgsmål, der tjekker udfald, svartid og opdigtede oplysninger
-- [ ] Databasetabel `ai_actions`, og log hver AI-handling med udfald og svartider
+- [x] Databasetabel `ai_actions`, og log hver AI-handling med udfald og svartider
 - [x] Systemprompt og tjek af AI'ens svar: bookingoplysninger til en genkendt afsender og udfaldet `propose_change` med kun ankomsttid, hund og bemærkning (F3, F16)
-- [ ] Kobl AI'en på workeren: hent samtalen, hotelviden og gæstens booking, når afsenderen er en bekræftet kontaktoplysning (F3), og send svaret i samme kanal (kræver køen, samtaler og webhooks)
+- [x] Kobl AI'en på workeren: hent samtalen, hotelviden og gæstens booking, når afsenderen er en bekræftet kontaktoplysning (F3), og send svaret i samme kanal (kræver køen, samtaler og webhooks)
 
 ### Ændringer via samtale og betroede kontaktoplysninger (F16, F17)
 Detaljerne står i afsnit 6 i `specs.md` under "Identitet og ændringer i SMS- og e-mail-samtaler".
-- [ ] Databasetabeller: `trusted_contacts` og `pending_changes`
-- [ ] Find afsenderen blandt bekræftede kontaktoplysninger på profilen og i `trusted_contacts` (F3)
+- [x] Databasetabeller: `trusted_contacts` og `pending_changes`
+- [x] Find afsenderen blandt bekræftede kontaktoplysninger på profilen og i `trusted_contacts` (F3)
 - [ ] `POST /api/bookings/:id/trusted-contacts` og `POST /api/bookings/:id/trusted-contacts/:contact_id/verify` med engangskode til den betroede kontaktoplysning (F17)
 - [ ] E-mail til gæsten, når en betroet kontaktoplysning tilføjes (F17)
 - [ ] Betroede telefonnumre og e-mailadresser på siden Book (F17)
-- [ ] Opret en ventende ændring med token (128 bit, kun hash gemmes, udløb efter 15 minutter, kan bruges én gang), og send linket til den bekræftede kontaktoplysning (F16)
-- [ ] `POST /api/booking-changes/preview` og `POST /api/booking-changes/confirm`, der validerer igen og udfører ændringen i én transaktion (F16)
-- [ ] Siden Bekræft ændring (`confirm-change.html`), der læser tokenet efter `#` (F16)
+- [x] Opret en ventende ændring med token (128 bit, kun hash gemmes, udløb efter 15 minutter, kan bruges én gang), og send linket til den bekræftede kontaktoplysning (F16)
+- [x] `POST /api/booking-changes/preview` og `POST /api/booking-changes/confirm`, der validerer igen og udfører ændringen i én transaktion (F16)
+- [x] Siden Bekræft ændring (`confirm-change.html`), der læser tokenet efter `#` (F16)
 - [ ] Test: forfalsket afsender, ukendt afsender, ændring af et andet felt, genbrugt og udløbet link, og at linket ikke ændrer noget, før der trykkes Bekræft
 
 ### Kan senere (F14, F15)

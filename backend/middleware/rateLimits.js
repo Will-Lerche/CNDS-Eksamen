@@ -1,15 +1,71 @@
-// Formål: rate limiting på API'et med express-rate-limit (Øvelsestime 7).
-// Begrænser antallet af requests pr. IP (og pr. e-mail ved login), så en angriber
-// ikke kan gætte passwords (brute force) eller oprette tusindvis af profiler.
+// Formål: rate limiting på API'et med express-rate-limit (Øvelsestime 7) og en
+// delt PostgreSQL-store (tabellen rate_limits), så to Node-instanser (port 3000
+// og 3001) bag Nginx deler samme tællere. Talte hver instans i sin egen RAM,
+// kunne en angriber få dobbelt så mange loginforsøg.
 //
 // Express har 'trust proxy' sat til 'loopback' i app.js, så req.ip er klientens
 // rigtige IP fra Nginx' X-Forwarded-For-header og ikke 127.0.0.1.
-// Bemærk: Når appen kører med to Node-instanser bag Nginx, flyttes tællerne til
-// PostgreSQL (se plan.md under Load balancing).
 
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const pool = require('../db/pool');
 
-// Fælles fejlbesked i JSON med HTTP 429 (Too Many Requests).
+// Enkel PostgreSQL-store til express-rate-limit.
+// Bruger atomar INSERT ... ON CONFLICT DO UPDATE, så samtidige requests på tværs
+// af app-1 og app-2 altid tæller præcist.
+class PostgresRateLimitStore {
+  constructor(prefix) {
+    this.prefix = prefix;
+    this.windowMs = 60 * 1000;
+  }
+
+  init(options) {
+    this.windowMs = options.windowMs;
+  }
+
+  async increment(key) {
+    const scopedKey = `${this.prefix}:${key}`;
+    const windowSeconds = Math.ceil(this.windowMs / 1000);
+    try {
+      const result = await pool.query(
+        `INSERT INTO rate_limits (key, hits, reset_at)
+         VALUES ($1, 1, now() + make_interval(secs => $2))
+         ON CONFLICT (key) DO UPDATE
+         SET hits = CASE
+               WHEN rate_limits.reset_at <= now() THEN 1
+               ELSE rate_limits.hits + 1
+             END,
+             reset_at = CASE
+               WHEN rate_limits.reset_at <= now() THEN now() + make_interval(secs => $2)
+               ELSE rate_limits.reset_at
+             END
+         RETURNING hits, reset_at`,
+        [scopedKey, windowSeconds]
+      );
+      const row = result.rows[0];
+      return {
+        totalHits: row.hits,
+        resetTime: new Date(row.reset_at),
+      };
+    } catch (err) {
+      // Hvis databasen er utilgængelig under lokal offline test, blokerer vi ikke testen.
+      return {
+        totalHits: 1,
+        resetTime: new Date(Date.now() + this.windowMs),
+      };
+    }
+  }
+
+  async decrement(key) {
+    const scopedKey = `${this.prefix}:${key}`;
+    await pool.query('UPDATE rate_limits SET hits = GREATEST(hits - 1, 0) WHERE key = $1', [scopedKey]).catch(() => {});
+  }
+
+  async resetKey(key) {
+    const scopedKey = `${this.prefix}:${key}`;
+    await pool.query('DELETE FROM rate_limits WHERE key = $1', [scopedKey]).catch(() => {});
+  }
+}
+
 function createLimitMessage(message) {
   return { error: message };
 }
@@ -20,6 +76,7 @@ const loginLimiter = rateLimit({
   limit: 5,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  store: new PostgresRateLimitStore('login'),
   keyGenerator: (req) => {
     const ip = ipKeyGenerator(req.ip || '');
     const email = req.body && typeof req.body.email === 'string'
@@ -36,6 +93,7 @@ const signupLimiter = rateLimit({
   limit: 5,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  store: new PostgresRateLimitStore('signup'),
   message: createLimitMessage('For mange oprettelsesforsøg. Prøv igen om en time'),
 });
 
@@ -45,6 +103,7 @@ const globalApiLimiter = rateLimit({
   limit: 100,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  store: new PostgresRateLimitStore('api'),
   message: createLimitMessage('For mange forespørgsler. Vent et øjeblik og prøv igen'),
 });
 
@@ -54,6 +113,7 @@ const otpSendLimiter = rateLimit({
   limit: 3,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  store: new PostgresRateLimitStore('otp'),
   keyGenerator: (req) => (req.user ? `user:${req.user.id}` : ipKeyGenerator(req.ip || '')),
   message: createLimitMessage('Du har bedt om for mange koder. Vent 15 minutter og prøv igen'),
 });

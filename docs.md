@@ -134,6 +134,7 @@ deploy/
 - `006_create_conversations_and_queue.sql`: tabellerne `conversations`, `messages` (`UNIQUE (channel, external_id)` til idempotens på Twilio `MessageSid`), `notifications` (notifikationskø for `worker.js`), `ai_actions` (AI-log og svartider) og `trusted_contacts` (betroede kontaktoplysninger til F17)
 - `007_create_pending_changes.sql`: tabellen `pending_changes` til bekræftelseslinks (F16) med `token_hash` (unik SHA-256), `changes` (jsonb), 15 minutters udløb og `used_at` (nonce)
 - `008_add_room_size_sqm.sql`: tilføjer `size_sqm` (kvadratmeter: 16, 24 og 36 m²) til `room_types`
+- `009_create_crypto_rate_limits_and_trusted_otp.sql`: tilføjer `bookings.door_code_encrypted` (AES-256-GCM), `rate_limits` (delte rate-limit-tællere til load balancing) og `verify_trusted_contact` + `target_id` i `otp_codes`
 - Reglerne er CHECK, UNIQUE og fremmednøgler i databasen, så de gælder, selv hvis valideringen i koden springes over
 - En migration, der er merget til `main`, rettes aldrig. Ændringer laves i en ny fil med næste nummer
 
@@ -164,9 +165,20 @@ deploy/
 - Afhænger af: `errors.js`
 
 ### backend/middleware/rateLimits.js
-- Formål: rate limiting med `express-rate-limit`: `loginLimiter` (5 pr. 15 min pr. IP+e-mail), `signupLimiter` (5 pr. time pr. IP) og `globalApiLimiter` (100 pr. min pr. IP). Svarer 429 med JSON
-- Fagbegreber i filen: rate limiting, brute force-beskyttelse, `trust proxy`
-- Afhænger af: `express-rate-limit`
+- Formål: rate limiting med `express-rate-limit` og en delt PostgreSQL-store (`PostgresRateLimitStore` mod tabellen `rate_limits`), så to Node-instanser (`app-1` og `app-2`) deler samme tællere: `loginLimiter` (5 pr. 15 min pr. IP+e-mail), `signupLimiter` (5 pr. time pr. IP), `otpSendLimiter` (3 pr. 15 min pr. bruger) og `globalApiLimiter` (100 pr. min pr. IP). Svarer 429 med JSON
+- Fagbegreber i filen: rate limiting, brute force-beskyttelse, `trust proxy`, stateless arkitektur ved load balancing
+- Afhænger af: `express-rate-limit`, `db/pool.js`
+
+### backend/services/crypto.js
+- Formål: symmetrisk kryptering af følsomme felter (nøgleboksens dørkode) med **AES-256-GCM** og `DATA_ENCRYPTION_KEY` (32 bytes / 64 hex-tegn i `.env`)
+- Vigtigste funktioner: `encryptText(plainText)` (ny tilfældig 96-bit IV pr. kryptering + 128-bit auth-tag, returnerer `iv:tag:ciphertext`), `decryptText(payload)` (verificerer auth-tag mod manipulation), `generateDoorCode()` og `isEncryptionConfigured()`
+- Fagbegreber i filen: symmetrisk kryptering (AES-256-GCM), IV/nonce, authenticated encryption (integritet + fortrolighed)
+- Afhænger af: `crypto`, `config.js`
+
+### backend/services/trustedContacts.js
+- Formål: betroede telefonnumre på en booking (F17). Hver betroet kontakt bekræftes med en 6-cifret SMS-engangskode sendt til selve det betroede nummer (`verify_trusted_contact` i `otp_codes`), verificeret med `crypto.timingSafeEqual`
+- Vigtigste funktioner: `listTrustedContacts`, `addTrustedPhoneContact`, `verifyTrustedContact`, `removeTrustedContact` (alle med ejerskabstjek mod IDOR)
+- Afhænger af: `db/pool.js`, `services/otp.js`, `services/notifications.js`, `errors.js`
 
 ### backend/middleware/checkOrigin.js
 - Formål: CSRF-beskyttelse. Afviser POST, PUT, PATCH og DELETE med 403, hvis `Origin`-headeren ikke er præcis den forventede origin. Requests til admin-hosten skal have `ADMIN_URL`s origin, og alle andre skal have `PUBLIC_URL`s. Mangler `Origin`, eller er den `null`, afvises requesten også. GET og HEAD tjekkes ikke
@@ -330,11 +342,11 @@ deploy/
 - Afhænger af: intet. Virker, før der findes et certifikat
 
 ### deploy/nginx/quietdesk-https.conf
-- Formål: Nginx på port 443. Afslutter TLS og sender requests til Node-appen gennem `upstream opally_app` (indtil videre kun `127.0.0.1:3000`)
-- Vigtigste funktioner: server blocks for `quietdesk.live` og `admin.quietdesk.live`, der begge sender videre til appen med headerne `Host`, `X-Forwarded-For` og `X-Forwarded-Proto`. `www.quietdesk.live` omdirigeres til `quietdesk.live`, fordi `checkOrigin.js` kun godtager Origin `https://quietdesk.live`. Kun TLS 1.2 og 1.3. En `default_server` afbryder TLS-handshaket for ukendte navne (`ssl_reject_handshake`)
-- Fagbegreber i filen: reverse proxy, TLS-certifikat og certifikatkæde (`fullchain.pem`), privat nøgle, `upstream` (forberedt til load balancing), `X-Forwarded-For` og `trust proxy`
-- Afhænger af: certifikatet i `/etc/letsencrypt/live/quietdesk.live/`. Uden det fejler `nginx -t`
-- Endnu ikke med: sikkerhedsheaders, web caching og den anden instans på `127.0.0.1:3001`
+- Formål: Nginx på port 443. Afslutter TLS (1.2/1.3), load balancer requests med **round robin** mellem `127.0.0.1:3000` (`app-1`) og `127.0.0.1:3001` (`app-2`) med automatisk failover (`max_fails=2 fail_timeout=10s`), sætter sikkerhedsheaders (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`) og cacher kun offentlige statiske filer (`/images/`, `/shared/`, `/css/`, `/js/`, `max-age=3600`), mens `/api/` og `admin.quietdesk.live` altid får `Cache-Control: no-store`
+- Fagbegreber i filen: reverse proxy, load balancing (round robin + failover), TLS-certifikat (`fullchain.pem`), sikkerhedsheaders (HSTS, CSP, nosniff, Referrer-Policy), web caching
+
+### tests/loadtest.js
+- Formål: sender N samtidige HTTP-requests mod en valgt URL (fx `https://quietdesk.live/api/health`), måler gennemsnitlig og p95 svartid og optæller fordelingen pr. `X-Instance`-header (`app-1` vs. `app-2`) til dokumentation af load balancing og failover (`pm2 stop cnds-server-1`)
 
 ### frontend/
 - `shared/base.css`: fælles grundstil for begge hosts inkl. formularer, knapper, kort, fejl-/succesbeskeder, sidehoved og sidefod. Skarpe kanter og kun systemets skrifttyper
@@ -357,6 +369,9 @@ deploy/
 | GET | `/api/bookings/:id` | Én af egne bookinger (404 ved andres) | Gæst, ejer | `backend/routes/bookings.js` |
 | PATCH | `/api/bookings/:id` | Ændrer ankomsttid, hund og/eller bemærkning | Gæst, ejer | `backend/routes/bookings.js` |
 | DELETE | `/api/bookings/:id` | Afbestiller egen booking og frigiver nætter | Gæst, ejer | `backend/routes/bookings.js` |
+| GET, POST | `/api/bookings/:id/trusted-contacts` | Læs eller tilføj betroet telefonnummer med SMS-OTP (F17) | Gæst, ejer | `backend/routes/bookings.js` |
+| POST | `/api/bookings/:id/trusted-contacts/:contact_id/verify` | Bekræft betroet telefonnummer med 6-cifret kode (F17) | Gæst, ejer | `backend/routes/bookings.js` |
+| DELETE | `/api/bookings/:id/trusted-contacts/:contact_id` | Fjern betroet telefonnummer | Gæst, ejer | `backend/routes/bookings.js` |
 | POST | `/api/auth/signup` | Opretter gæsteprofil og sætter `__Host-guest` | Nej | `backend/routes/auth.js` |
 | POST | `/api/auth/login` | Logger gæst ind og sætter `__Host-guest` | Nej | `backend/routes/auth.js` |
 | POST | `/api/auth/logout` | Tilbagekalder gæstesession og rydder cookie | Gæst | `backend/routes/auth.js` |

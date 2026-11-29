@@ -6,6 +6,7 @@
 const pool = require('../db/pool');
 const { AppError } = require('../errors');
 const { enqueueNotification } = require('./notifications');
+const { isEncryptionConfigured, encryptText, generateDoorCode } = require('./crypto');
 
 // Tillæg for hund pr. nat i DKK (matcher hotelviden i seed.sql).
 const DOG_FEE_PER_NIGHT = 150;
@@ -212,15 +213,16 @@ async function createBooking(userId, input) {
     }
     const roomId = roomResult.rows[0].id;
 
-    // 4. Beregn totalprisen på serveren og opret bookingen.
+    // 4. Beregn totalprisen på serveren, generér evt. krypteret nøglebokskode (AES-256-GCM) og opret bookingen.
     const totalPrice = calculateTotalPrice(roomType.price_per_night, input.nights, input.dog);
+    const doorCodeEncrypted = isEncryptionConfigured() ? encryptText(generateDoorCode()) : null;
 
     const insertResult = await client.query(
       `INSERT INTO bookings (
          user_id, room_id, check_in, check_out, guests,
-         arrival_time, dog, note, total_price, status, idempotency_key
+         arrival_time, dog, note, total_price, status, idempotency_key, door_code_encrypted
        )
-       VALUES ($1, $2, $3::date, $4::date, $5, $6, $7, $8, $9, 'confirmed', $10)
+       VALUES ($1, $2, $3::date, $4::date, $5, $6, $7, $8, $9, 'confirmed', $10, $11)
        RETURNING id`,
       [
         userId,
@@ -233,6 +235,7 @@ async function createBooking(userId, input) {
         input.note,
         totalPrice,
         input.idempotency_key,
+        doorCodeEncrypted,
       ]
     );
     const bookingId = insertResult.rows[0].id;
