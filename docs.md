@@ -330,7 +330,7 @@ To Droplets hos DigitalOcean i London med Ubuntu 24.04. De ligger i samme VPC (p
 - PM2 kører appen med `ecosystem.config.js` (én instans på port 3000). `pm2 save` og `pm2 startup` er kørt, så appen starter igen efter en genstart
 - Firewall (ufw): tillader 22, 80 og 443/tcp. Al anden indgående trafik afvises
 - Testet udefra: port 22, 80 og 443 svarer. Port 3000 (Node) og 5432 svarer ikke
-- En ny version lægges op med `cd /opt/CNDS-Eksamen`, `git pull`, `npm ci`, `npm run migrate` og `pm2 reload ecosystem.config.js`. Endnu ikke afprøvet
+- En ny version lægges op med `cd /opt/CNDS-Eksamen`, `git pull`, `npm ci`, `npm run migrate` og `pm2 reload ecosystem.config.js`. Afprøvet ved opdateringen med Twilio-koden
 
 ### Nginx og HTTPS
 Konfigurationen står i `deploy/nginx/` og er sat op på app-Dropletten med trinnene nedenfor (som root). Certifikatet er udstedt af Let's Encrypt, dækker `quietdesk.live`, `www` og `admin` og ligger i `/etc/letsencrypt/live/quietdesk.live/`.
@@ -345,7 +345,7 @@ Konfigurationen står i `deploy/nginx/` og er sat op på app-Dropletten med trin
 7. Kopiér og link `quietdesk-https.conf` på samme måde som i trin 3, og kør `nginx -t` og `systemctl reload nginx` igen
 8. Test: `curl -I http://quietdesk.live` giver `301` til `https://`. `curl https://quietdesk.live/api/health` og `curl https://admin.quietdesk.live/api/health` svarer fra appen. `certbot renew --dry-run` tester fornyelsen. Certbot fornyer selv certifikatet (systemd-timer), og `--deploy-hook` genindlæser Nginx bagefter
 
-Testet udefra: HTTP giver `301` til HTTPS. `/api/health` svarer på både `quietdesk.live` og `admin.quietdesk.live`. `www.quietdesk.live` omdirigeres til `quietdesk.live`. Requests direkte til IP'en lukkes uden svar på port 80 og får afbrudt TLS-handshaket på 443. `certbot renew --dry-run` er endnu ikke kørt
+Testet udefra: HTTP giver `301` til HTTPS. `/api/health` svarer på både `quietdesk.live` og `admin.quietdesk.live`. `www.quietdesk.live` omdirigeres til `quietdesk.live`. Requests direkte til IP'en lukkes uden svar på port 80 og får afbrudt TLS-handshaket på 443. `certbot renew --dry-run` lykkes
 
 ### Database-Dropletten
 - Database `opally` med brugeren `opally_app`. Brugeren er ikke superbruger og kan ikke oprette databaser eller roller. Den må oprette tabeller i skemaet `public` (til migrationerne). Andre brugere har ingen adgang til databasen
