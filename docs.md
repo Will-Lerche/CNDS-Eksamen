@@ -332,6 +332,12 @@ To Droplets hos DigitalOcean i London med Ubuntu 24.04. De ligger i samme VPC (p
 - Testet udefra: port 22, 80 og 443 svarer. Port 3000 (Node) og 5432 svarer ikke
 - En ny version lægges op med `cd /opt/CNDS-Eksamen`, `git pull`, `npm ci`, `npm run migrate` og `pm2 reload ecosystem.config.js`. Afprøvet ved opdateringen med Twilio-koden
 
+### Twilio
+- `.env` på app-Dropletten har `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` og `TWILIO_PHONE_NUMBER`. `SMS_DRY_RUN` er ikke `true`, så udgående SMS sendes rigtigt
+- I Twilio-konsollen er "A message comes in" for hotellets nummer sat til Webhook `https://quietdesk.live/webhooks/twilio/sms` med HTTP POST. Adressen skal passe præcis til `PUBLIC_URL` + stien, ellers fejler signaturtjekket med `403`. Backup-adressen er tom
+- Status-adressen `/webhooks/twilio/status` sættes ikke i konsollen. `sendSms()` sender den med som `statusCallback` ved hver SMS
+- Testet: en SMS fra en mobil til Twilio-nummeret gav linjen `[Twilio webhook] Modtog SMS (SM...)` i `pm2 logs`. En POST uden signatur får `403`
+
 ### Nginx og HTTPS
 Konfigurationen står i `deploy/nginx/` og er sat op på app-Dropletten med trinnene nedenfor (som root). Certifikatet er udstedt af Let's Encrypt, dækker `quietdesk.live`, `www` og `admin` og ligger i `/etc/letsencrypt/live/quietdesk.live/`.
 
