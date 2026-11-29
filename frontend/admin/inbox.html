@@ -6,11 +6,10 @@
   <title>Indbakke – QuietDesk Admin</title>
   <link rel="icon" type="image/svg+xml" href="/shared/favicon.svg">
   <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
-  <!-- Startside for indlogget personale på admin-subdomænet.
-       Tjekker sessionen mod GET /api/admin/auth/me; uden gyldig __Host-staff-cookie
-       sendes browseren tilbage til /login.html. -->
+  <!-- Personalets indbakke på admin-subdomænet (F4). Henter GET /api/admin/conversations. -->
 
   <header class="site-header">
     <div class="container">
@@ -19,6 +18,9 @@
       </a>
       <nav class="site-nav" aria-label="Adminmenu">
         <a href="/inbox.html">Indbakke</a>
+        <a href="/stats.html">Statistik</a>
+        <a href="/ai-log.html">AI-log</a>
+        <a href="/knowledge.html">Hotelviden</a>
         <span class="muted" id="staff-name"></span>
         <button type="button" class="button button-outline" id="logout-btn">Log ud</button>
       </nav>
@@ -26,14 +28,19 @@
   </header>
 
   <main>
-    <div class="card">
-      <div class="card-body">
-        <span class="eyebrow">Opally indbakke</span>
-        <h1>Åbne samtaler</h1>
-        <p class="muted" id="inbox-status">
-          Du er logget ind som personale. Samtaleoversigten kobles på, når samtaler og køen er oprettet.
-        </p>
-      </div>
+    <span class="eyebrow">Opally indbakke</span>
+    <h1>Gæstesamtaler</h1>
+
+    <div class="filter-tabs" role="tablist">
+      <button type="button" class="filter-tab is-active" data-status="">Alle</button>
+      <button type="button" class="filter-tab" data-status="waiting">Venter på personale</button>
+      <button type="button" class="filter-tab" data-status="ai">AI svarer</button>
+      <button type="button" class="filter-tab" data-status="human">Overtaget</button>
+    </div>
+
+    <div id="inbox-message" class="alert" role="alert" hidden></div>
+    <div id="inbox-list" class="inbox-list">
+      <p class="muted">Indlæser samtaler...</p>
     </div>
   </main>
 

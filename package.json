@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js",
+    "worker": "node backend/worker.js",
     "migrate": "node backend/scripts/migrate.js",
     "seed": "node backend/scripts/seed.js"
   },

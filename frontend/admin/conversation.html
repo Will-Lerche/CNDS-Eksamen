@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Samtale – QuietDesk Admin</title>
+  <link rel="icon" type="image/svg+xml" href="/shared/favicon.svg">
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <!-- Viser én samtale med gæsten, samt knapper til at overtage og svare (F4, F5). -->
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/inbox.html" aria-label="QuietDesk Admin">
+        <img class="brand-logo" src="/shared/logo.svg" alt="QuietDesk">
+      </a>
+      <nav class="site-nav" aria-label="Adminmenu">
+        <a href="/inbox.html">Indbakke</a>
+        <a href="/stats.html">Statistik</a>
+        <a href="/ai-log.html">AI-log</a>
+        <a href="/knowledge.html">Hotelviden</a>
+        <button type="button" class="button button-outline" id="logout-btn">Log ud</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <p><a href="/inbox.html">← Tilbage til indbakken</a></p>
+
+    <div class="section-head" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+      <div>
+        <span class="eyebrow" id="conv-channel">Samtale</span>
+        <h1 id="conv-title">Indlæser...</h1>
+      </div>
+      <div style="display:flex; align-items:center; gap:0.75rem;">
+        <span id="conv-status" class="tag">–</span>
+        <button type="button" class="button button-outline" id="takeover-btn">Overtag samtale</button>
+      </div>
+    </div>
+
+    <div id="conv-message" class="alert" role="alert" hidden></div>
+
+    <section id="chat-thread" class="chat-thread" aria-label="Beskeder"></section>
+
+    <section class="card">
+      <div class="card-body">
+        <h2>Svar gæsten</h2>
+        <p class="muted">Svaret sendes i samme kanal gennem notifikationskøen og overtager samtalen fra AI.</p>
+        <form id="reply-form">
+          <div class="form-group">
+            <label for="reply-text">Besked</label>
+            <textarea id="reply-text" rows="3" maxlength="1600" style="width:100%; padding:0.7rem; border:1px solid var(--color-border); font:inherit;" required></textarea>
+          </div>
+          <button type="submit" class="button" id="reply-btn">Send svar</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="/shared/api.js"></script>
+  <script src="/js/conversation.js"></script>
+</body>
+</html>
