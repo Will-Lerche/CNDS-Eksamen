@@ -137,6 +137,13 @@ function buildSelectableRoomCard(rt) {
   tags.className = 'room-card-tags';
   tags.style.marginBottom = '0';
 
+  if (rt.size_sqm) {
+    const sizeTag = document.createElement('span');
+    sizeTag.className = 'tag';
+    sizeTag.textContent = `${rt.size_sqm} m²`;
+    tags.appendChild(sizeTag);
+  }
+
   const capTag = document.createElement('span');
   capTag.className = 'tag';
   capTag.textContent = `Maks ${rt.capacity} gæst${rt.capacity === 1 ? '' : 'er'}`;

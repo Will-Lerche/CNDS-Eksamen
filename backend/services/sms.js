@@ -98,10 +98,15 @@ async function sendSms(to, body, options = {}) {
     };
   }
 
-  const from = config.twilio.phoneNumber;
-  if (!isValidE164(from)) {
+  const defaultFrom = config.twilio.phoneNumber;
+  if (!isValidE164(defaultFrom)) {
     throw new Error('TWILIO_PHONE_NUMBER mangler eller er ikke i E.164-format i .env');
   }
+
+  // Valgfrit Alphanumeric Sender ID (fx 'QuietDesk') til én-vejs beskeder som OTP.
+  // To-vejs samtaler bruger altid telefonnummeret, så gæsten kan svare tilbage.
+  const useSenderId = typeof options.senderId === 'string' && /^[A-Za-z0-9 ]{1,11}$/.test(options.senderId);
+  const from = useSenderId ? options.senderId : defaultFrom;
 
   const client = getTwilioClient();
   const payload = {
@@ -117,7 +122,18 @@ async function sendSms(to, body, options = {}) {
     payload.statusCallback = statusCallback;
   }
 
-  const message = await client.messages.create(payload);
+  let message;
+  try {
+    message = await client.messages.create(payload);
+  } catch (err) {
+    // Hvis Alphanumeric Sender ID afvises (fx af kontoindstillinger), falder vi
+    // automatisk tilbage til hotellets telefonnummer, så koden stadig når frem.
+    if (useSenderId) {
+      message = await client.messages.create({ ...payload, from: defaultFrom });
+    } else {
+      throw err;
+    }
+  }
   return {
     sid: message.sid,
     status: message.status,

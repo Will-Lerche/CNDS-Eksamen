@@ -62,7 +62,8 @@ function buildRoomCard(roomType) {
 
   const badge = document.createElement('span');
   badge.className = 'room-card-badge';
-  badge.textContent = `Op til ${roomType.capacity} ${roomType.capacity === 1 ? 'gæst' : 'gæster'}`;
+  const sizePart = roomType.size_sqm ? `${roomType.size_sqm} m² · ` : '';
+  badge.textContent = `${sizePart}Op til ${roomType.capacity} ${roomType.capacity === 1 ? 'gæst' : 'gæster'}`;
   media.appendChild(badge);
 
   const body = document.createElement('div');

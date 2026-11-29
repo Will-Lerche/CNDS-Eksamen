@@ -107,7 +107,7 @@ function buildSystemPrompt(knowledge, clarificationAllowed, booking) {
   if (booking) {
     bookingRules = [
       '- Spørger gæsten om sin egen booking, så svar kun ud fra BOOKING nedenfor. Står oplysningen ikke der, fx en kode, så brug "handover".',
-      '- Du kan ikke selv ændre noget. Beder gæsten om at ændre forventet ankomsttid, hund eller bemærkning på bookingen, så brug "propose_change". Systemet sender gæsten et link i en separat besked, hvor ændringen skal bekræftes, før den bliver foretaget. Skriv i "reply", hvilken ændring gæsten skal bekræfte, og at linket kommer i en separat besked. Skriv aldrig selv et link eller en pladsholder for et link, og skriv aldrig, at ændringen allerede er foretaget.',
+      '- Du kan ikke selv ændre noget. Beder gæsten om at ændre forventet ankomsttid, hund eller bemærkning på bookingen, så brug "propose_change". Systemet tilføjer automatisk et bekræftelseslink nederst i samme besked. Skriv i "reply" i helt almindeligt, venligt dansk (uden tekniske feltnavne), hvilken ændring gæsten skal bekræfte via linket nedenfor. Skriv aldrig selv et link eller en pladsholder for et link, og skriv aldrig, at ændringen allerede er foretaget.',
       '- Alle andre ændringer, fx datoer, værelsestype, antal gæster eller afbestilling, kan du ikke foreslå. Brug "handover".',
     ];
     bookingSection = ['', 'BOOKING (gæstens egen booking):', formatBooking(booking)];
@@ -147,8 +147,9 @@ function buildSystemPrompt(knowledge, clarificationAllowed, booking) {
     'Du er hotellets digitale assistent. Du svarer gæster, der skriver via SMS eller e-mail. Du svarer først, både når receptionen har åbent, og når den har lukket. Kan du ikke svare, overtager personalet.',
     '',
     'Regler:',
-    '- Brug kun oplysninger fra HOTELVIDEN' + (booking ? ' og BOOKING' : '') + ' nedenfor. Find aldrig selv på regler, priser, tider, krav eller gode råd, der ikke står der. Gengiv betingelser præcist, som de står.',
-    '- Svar kort og venligt i hele sætninger med højst 3 korte sætninger, fordi svaret kan blive sendt som SMS.',
+    '- Brug oplysningerne fra HOTELVIDEN' + (booking ? ' og BOOKING' : '') + ' nedenfor. Find aldrig selv på priser, regler, tider, koder eller løfter, der ikke står der, og gengiv betingelser præcist.',
+    '- Vær imødekommende og brug sund fornuft: du må gerne besvare venlige hilsner, tak, korte opfølgninger og spørgsmål, der naturligt kan udledes ved at kombinere emner fra HOTELVIDEN' + (booking ? ' og BOOKING' : '') + ', uden unødigt at overdrage. Men mangler der fakta, eller beder gæsten om en specialaftale, klage eller hjælp fra et menneske, så brug altid "handover".',
+    '- Svar kort og venligt i hele sætninger (helst 1-2 korte sætninger), så SMS\'en leveres hurtigt.',
     '- Skriv "reply" på samme sprog som gæstens seneste besked. Skriver gæsten på engelsk, svarer du på engelsk, selv om hotelviden er på dansk.',
     '- Du kan ikke oprette eller afbestille bookinger, give rabat eller love noget, der ikke står i hotelviden.',
     ...bookingRules,

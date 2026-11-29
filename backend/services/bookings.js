@@ -81,7 +81,7 @@ async function listAvailableRoomTypes({ check_in, check_out, nights, guests, dog
     const result = await pool.query(
       `SELECT
          rt.id, rt.name, rt.description, rt.image_path,
-         rt.capacity, rt.price_per_night, rt.dogs_allowed,
+         rt.capacity, rt.size_sqm, rt.price_per_night, rt.dogs_allowed,
          COUNT(r.id)::int AS total_rooms
        FROM room_types rt
        LEFT JOIN rooms r ON r.room_type_id = rt.id
@@ -101,7 +101,7 @@ async function listAvailableRoomTypes({ check_in, check_out, nights, guests, dog
   const result = await pool.query(
     `SELECT
        rt.id, rt.name, rt.description, rt.image_path,
-       rt.capacity, rt.price_per_night, rt.dogs_allowed,
+       rt.capacity, rt.size_sqm, rt.price_per_night, rt.dogs_allowed,
        COUNT(r.id)::int AS total_rooms,
        COUNT(r.id) FILTER (
          WHERE NOT EXISTS (
@@ -363,12 +363,29 @@ async function updateUserBooking(userId, bookingId, changes) {
     );
 
     const updated = await fetchUserBooking(client, userId, bookingId);
+    const changedParts = [];
+    if (existing.arrival_time !== updated.arrival_time) {
+      changedParts.push(`din forventede ankomsttid er ændret til kl. ${updated.arrival_time}`);
+    }
+    if (existing.dog !== updated.dog) {
+      changedParts.push(updated.dog ? 'hund er tilføjet til bookingen' : 'hund er fjernet fra bookingen');
+    }
+    if ((existing.note || '') !== (updated.note || '')) {
+      changedParts.push(updated.note ? `din bemærkning er opdateret til "${updated.note}"` : 'din bemærkning er fjernet');
+    }
+    if (existing.total_price !== updated.total_price) {
+      changedParts.push(`den nye totalpris er ${updated.total_price.toLocaleString('da-DK')} kr.`);
+    }
+    const summaryText =
+      changedParts.length > 1
+        ? `${changedParts.slice(0, -1).join(', ')} og ${changedParts[changedParts.length - 1]}`
+        : (changedParts[0] || 'din booking er opdateret');
     await maybeEnqueueBookingSms(
       client,
       userId,
       bookingId,
       'booking_changed',
-      `Din booking #${updated.id} hos QuietDesk Hotel er ændret: ankomst kl. ${updated.arrival_time}, hund: ${updated.dog ? 'ja' : 'nej'}, total ${updated.total_price} kr.`
+      `Din booking #${updated.id} hos QuietDesk Hotel er nu opdateret: ${summaryText}.`
     );
     await client.query('COMMIT');
     return updated;

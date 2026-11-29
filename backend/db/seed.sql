@@ -53,19 +53,19 @@ ON CONFLICT (topic) DO NOTHING;
 
 -- Fiktive værelsestyper (3 typer, 24 værelser i alt).
 -- Hundetillæg er 150 kr. pr. nat (jf. hotelviden) og beregnes på serveren.
-INSERT INTO room_types (name, description, image_path, capacity, price_per_night, dogs_allowed) VALUES
+INSERT INTO room_types (name, description, image_path, capacity, size_sqm, price_per_night, dogs_allowed) VALUES
   ('Enkeltværelse',
    'Roligt værelse mod gården med 120 cm seng, skrivebord i lyst egetræ og blødt morgenlys.',
    '/images/room-single.jpg',
-   1, 895, false),
+   1, 16, 895, false),
   ('Dobbeltværelse',
    'Lyst værelse med 180 cm dobbeltseng, lænestol i skovgrøn velour og høje nordiske vinduer.',
    '/images/room-double.jpg',
-   2, 1195, true),
+   2, 24, 1195, true),
   ('Familieværelse',
    'Rummeligt hjørneværelse med dobbeltseng, indbygget daybed-niche og god plads til hele familien.',
    '/images/room-family.jpg',
-   4, 1695, true)
+   4, 36, 1695, true)
 ON CONFLICT (name) DO NOTHING;
 
 -- 24 fiktive værelser fordelt på de tre værelsestyper:
