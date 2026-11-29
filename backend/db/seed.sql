@@ -50,3 +50,41 @@ INSERT INTO hotel_knowledge (topic, text) VALUES
   ('Hjælp om natten',
    'Der er ingen personale på hotellet om natten. Ved akut sygdom, brand eller fare ringer gæsten 112. Ved andre problemer om natten, fx hvis nøglekortet ikke virker, giver den digitale assistent henvendelsen videre til personalet, som får besked med det samme.')
 ON CONFLICT (topic) DO NOTHING;
+
+-- Fiktive værelsestyper (3 typer, 24 værelser i alt).
+-- Hundetillæg er 150 kr. pr. nat (jf. hotelviden) og beregnes på serveren.
+INSERT INTO room_types (name, description, image_path, capacity, price_per_night, dogs_allowed) VALUES
+  ('Enkeltværelse',
+   'Roligt værelse mod gården med 120 cm seng, skrivebord i lyst egetræ og blødt morgenlys.',
+   '/images/room-single.jpg',
+   1, 895, false),
+  ('Dobbeltværelse',
+   'Lyst værelse med 180 cm dobbeltseng, lænestol i skovgrøn velour og høje nordiske vinduer.',
+   '/images/room-double.jpg',
+   2, 1195, true),
+  ('Familieværelse',
+   'Rummeligt hjørneværelse med dobbeltseng, indbygget daybed-niche og god plads til hele familien.',
+   '/images/room-family.jpg',
+   4, 1695, true)
+ON CONFLICT (name) DO NOTHING;
+
+-- 24 fiktive værelser fordelt på de tre værelsestyper:
+-- 101-110: Enkeltværelser (10 stk.)
+-- 201-210: Dobbeltværelser (10 stk.)
+-- 301-304: Familieværelser (4 stk.)
+INSERT INTO rooms (room_type_id, number)
+SELECT rt.id, r.number
+FROM (VALUES
+  ('Enkeltværelse', '101'), ('Enkeltværelse', '102'), ('Enkeltværelse', '103'),
+  ('Enkeltværelse', '104'), ('Enkeltværelse', '105'), ('Enkeltværelse', '106'),
+  ('Enkeltværelse', '107'), ('Enkeltværelse', '108'), ('Enkeltværelse', '109'),
+  ('Enkeltværelse', '110'),
+  ('Dobbeltværelse', '201'), ('Dobbeltværelse', '202'), ('Dobbeltværelse', '203'),
+  ('Dobbeltværelse', '204'), ('Dobbeltværelse', '205'), ('Dobbeltværelse', '206'),
+  ('Dobbeltværelse', '207'), ('Dobbeltværelse', '208'), ('Dobbeltværelse', '209'),
+  ('Dobbeltværelse', '210'),
+  ('Familieværelse', '301'), ('Familieværelse', '302'),
+  ('Familieværelse', '303'), ('Familieværelse', '304')
+) AS r(type_name, number)
+JOIN room_types rt ON rt.name = r.type_name
+ON CONFLICT (number) DO NOTHING;

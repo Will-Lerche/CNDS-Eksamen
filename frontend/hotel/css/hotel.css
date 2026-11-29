@@ -1,12 +1,34 @@
 /* Formål: udseendet på hotellets sider (hoveddomænet). Bygger oven på
-   variablerne og byggeklodserne i /shared/base.css. */
+   variablerne og byggeklodserne i /shared/base.css. Indeholder animationer,
+   interaktive værelseskort med billeder, booking-layout og Mine bookinger. */
+
+/* ---------- Bevægelser ---------- */
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-up {
+  animation: fadeUp 0.55s ease both;
+}
+
+.fade-up-delay {
+  animation: fadeUp 0.65s ease 0.12s both;
+}
 
 /* ---------- Topbjælke ---------- */
 
 .topbar {
   background: var(--color-text);
-  color: #d9ddd9;
-  font-size: 0.8rem;
+  color: #dfe6e2;
+  font-size: 0.82rem;
   letter-spacing: 0.02em;
 }
 
@@ -15,257 +37,495 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-1);
-  padding-top: 0.4rem;
-  padding-bottom: 0.4rem;
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
 }
 
-/* ---------- Hero ---------- */
+/* ---------- Hero med billede og hurtig-søgning ---------- */
 
 .hero {
-  padding: var(--space-5) 0 var(--space-4);
-}
-
-/* Asymmetrisk opdeling: teksten fylder mest, tegningen står skævt til højre */
-.hero-grid {
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: var(--space-4);
-  align-items: end;
-}
-
-.hero-lead {
-  max-width: 34rem;
-  font-size: 1.15rem;
-  color: var(--color-text-muted);
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-/* Skarp grøn blok med en sandfarvet blok forskudt bagved */
-.hero-art {
   position: relative;
-  margin: 0 18px 18px 0;
-}
-
-.hero-art::before {
-  content: "";
-  position: absolute;
-  inset: 18px -18px -18px 18px;
-  background: var(--color-sand);
-}
-
-.hero-art svg {
-  position: relative;
-  width: 100%;
-  padding: var(--space-4) var(--space-3) 0;
-  background: var(--color-accent);
-}
-
-.art-line {
-  fill: none;
-  stroke: #cfe0d7;
-  stroke-width: 2;
-}
-
-.art-window-lit {
-  fill: var(--color-sand);
-}
-
-.art-door {
-  fill: #cfe0d7;
-}
-
-.art-keybox {
-  fill: var(--color-sand);
-}
-
-.art-moon {
-  fill: #f2e6cf;
-}
-
-/* ---------- Nøgletal ---------- */
-
-.facts {
-  border-top: 1px solid var(--color-text);
+  padding: var(--space-4) 0 var(--space-5);
+  background: linear-gradient(180deg, #efeae1 0%, var(--color-bg) 100%);
   border-bottom: 1px solid var(--color-border);
 }
 
-.facts-row {
+.hero-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 1.15fr 1fr;
+  gap: var(--space-4);
+  align-items: center;
 }
 
-/* Lodrette streger mellem tallene i stedet for kort */
-.facts-row > div {
+.hero-lead {
+  max-width: 32rem;
+  font-size: 1.12rem;
+  color: var(--color-text-muted);
+}
+
+.hero-photo-wrap {
+  position: relative;
+  margin: 0 14px 14px 0;
+}
+
+.hero-photo-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 14px -14px -14px 14px;
+  background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-sand) 100%);
+}
+
+.hero-photo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid rgba(31, 42, 38, 0.12);
+  transition: transform 0.5s ease;
+}
+
+.hero-photo-wrap:hover .hero-photo {
+  transform: translate(-3px, -3px);
+}
+
+/* Interaktiv hurtig-søgebjælke i hero */
+.quick-search {
+  margin-top: var(--space-3);
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 12px 30px rgba(31, 42, 38, 0.07);
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.8fr auto;
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.quick-search label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+  margin-bottom: 0.3rem;
+}
+
+.quick-search input,
+.quick-search select {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.quick-search .button {
+  white-space: nowrap;
+  padding: 0.68rem 1.25rem;
+}
+
+/* ---------- Højdepunkter / stemningsbånd ---------- */
+
+.highlights {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.highlights-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.highlights-row > div {
   padding: var(--space-3) var(--space-2);
   border-left: 1px solid var(--color-border);
 }
 
-.facts-row > div:first-child {
+.highlights-row > div:first-child {
   border-left: none;
   padding-left: 0;
 }
 
-.fact-value {
+.highlight-value {
   display: block;
   font-family: var(--font-serif);
-  font-size: 1.9rem;
+  font-size: 1.45rem;
+  color: var(--color-accent);
+  margin-bottom: 0.2rem;
+}
+
+.highlight-label {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Værelseskort med billeder ---------- */
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.rooms-section {
+  padding: var(--space-5) 0;
+}
+
+.room-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+}
+
+.room-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.room-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 18px 36px rgba(31, 42, 38, 0.1);
+  border-color: var(--color-accent);
+}
+
+.room-card-media {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: var(--color-surface-muted);
+}
+
+.room-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.45s ease;
+}
+
+.room-card:hover .room-card-media img {
+  transform: scale(1.05);
+}
+
+.room-card-badge {
+  position: absolute;
+  top: 0.85rem;
+  left: 0.85rem;
+  padding: 0.25rem 0.65rem;
+  background: rgba(31, 42, 38, 0.82);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.room-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: var(--space-3);
+}
+
+.room-card-body h3 {
+  font-size: 1.45rem;
+  margin-bottom: 0.45rem;
+}
+
+.room-card-body p {
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-2);
+}
+
+.room-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: var(--space-3);
+}
+
+.room-card-footer {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.room-card-price strong {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 500;
+  color: var(--color-text);
   line-height: 1.1;
 }
 
-.fact-label {
-  font-size: 0.85rem;
+.room-card-price span {
+  font-size: 0.82rem;
   color: var(--color-text-muted);
 }
 
-/* ---------- Sektionsoverskrifter ---------- */
+/* ---------- Diskret kontaktsektion ---------- */
 
-.section-head {
-  margin-bottom: var(--space-4);
-}
-
-/* ---------- Værelser ---------- */
-
-.rooms {
-  padding-top: var(--space-4);
-}
-
-.room-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--color-text);
-}
-
-/* Hver række: nummer, beskrivelse og pris, adskilt af en tynd streg */
-.room {
-  display: grid;
-  grid-template-columns: 4rem 1fr auto;
-  gap: var(--space-3);
-  align-items: baseline;
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.room-number {
-  font-family: var(--font-serif);
-  font-size: 1.1rem;
-  color: var(--color-sand);
-}
-
-.room-info h3 {
-  font-size: 1.6rem;
-  margin-bottom: var(--space-1);
-}
-
-.room-info p {
-  margin-bottom: var(--space-1);
-  max-width: 36rem;
-}
-
-.room-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: 0.9rem;
-}
-
-.room-price {
-  margin: 0;
-  text-align: right;
-  white-space: nowrap;
-  color: var(--color-text-muted);
-}
-
-.room-price strong {
-  display: block;
-  font-family: var(--font-serif);
-  font-size: 1.6rem;
-  font-weight: 500;
-  color: var(--color-text);
-}
-
-.room-price span {
-  font-size: 0.85rem;
-}
-
-/* ---------- Sen ankomst ---------- */
-
-.late {
-  margin-top: var(--space-4);
+.contact-banner {
   padding: var(--space-5) 0;
-  background: var(--color-accent);
+  background: linear-gradient(125deg, #173b30 0%, var(--color-accent) 60%, #275e4d 100%);
   color: #e6eee9;
 }
 
-.late h2 {
+.contact-banner-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.contact-banner h2 {
   color: #ffffff;
 }
 
-.late .eyebrow {
+.contact-banner .eyebrow {
   color: var(--color-sand);
 }
 
-.late-text p {
-  max-width: 32rem;
+.contact-channels {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
-.contact-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  margin: var(--space-3) 0 0;
-  padding-top: var(--space-2);
-  border-top: 1px solid rgba(255, 255, 255, 0.25);
-}
-
-.contact-list dt {
-  font-size: 0.8rem;
+.contact-channel-label {
+  display: block;
+  font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--color-sand);
 }
 
-.contact-list dd {
-  margin: 0;
+.contact-channel-value {
   font-family: var(--font-serif);
   font-size: 1.3rem;
   color: #ffffff;
 }
 
-/* ---------- Praktisk ---------- */
+/* ---------- Booking-side (/book.html) ---------- */
 
-.practical {
-  padding-top: var(--space-5);
-}
-
-.info-grid {
+.booking-filter-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-4) var(--space-3);
-  margin: 0;
+  grid-template-columns: 1fr 1fr 0.8fr auto;
+  gap: var(--space-2);
+  align-items: end;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  margin-bottom: var(--space-3);
 }
 
-.info-grid > div {
-  padding-top: var(--space-2);
-  border-top: 2px solid var(--color-text);
+.booking-filter-bar label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
 }
 
-.info-grid dt {
+.booking-filter-bar input,
+.booking-filter-bar select {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.booking-layout {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.selectable-rooms {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.select-room-card {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.select-room-card:hover:not(.is-unavailable) {
+  border-color: var(--color-sand);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(31, 42, 38, 0.08);
+}
+
+.select-room-card.is-selected {
+  border-color: var(--color-accent);
+  box-shadow: 0 12px 28px rgba(31, 77, 63, 0.14);
+}
+
+.select-room-card.is-unavailable {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.select-room-card img {
+  width: 100%;
+  height: 100%;
+  min-height: 170px;
+  object-fit: cover;
+}
+
+.select-room-body {
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.select-room-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.select-room-price {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.select-room-price strong {
+  display: block;
   font-family: var(--font-serif);
-  font-size: 1.25rem;
+  font-size: 1.35rem;
+  color: var(--color-accent);
+}
+
+.summary-card {
+  position: sticky;
+  top: var(--space-2);
+}
+
+.summary-rows {
+  display: grid;
+  gap: 0.55rem;
+  margin: var(--space-2) 0;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.95rem;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.summary-total {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 500;
+  color: var(--color-text);
+  padding-top: 0.4rem;
+}
+
+.demo-payment-box {
+  margin: var(--space-2) 0;
+  padding: 0.9rem 1rem;
+  background: #f5efe3;
+  border-left: 3px solid var(--color-sand);
+  font-size: 0.9rem;
+}
+
+.form-group textarea,
+.form-group select {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+/* ---------- Mine bookinger (/bookings.html) ---------- */
+
+.bookings-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.booking-item {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.booking-item img {
+  width: 100%;
+  height: 100%;
+  min-height: 200px;
+  object-fit: cover;
+}
+
+.booking-item-body {
+  padding: var(--space-3);
+}
+
+.booking-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-1);
   margin-bottom: var(--space-1);
 }
 
-.info-grid dd {
-  margin: 0;
-  color: var(--color-text-muted);
+.tag-cancelled {
+  background: #f5e2e2;
+  color: #8c2626;
+}
+
+.booking-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.92rem;
+}
+
+.booking-edit-panel {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--color-border);
 }
 
 /* ---------- Sidefod ---------- */
@@ -282,63 +542,49 @@
 
 /* ---------- Mobil og tablet ---------- */
 
-@media (max-width: 860px) {
-  .hero {
-    padding-top: var(--space-4);
-  }
-
-  .hero-grid {
+@media (max-width: 920px) {
+  .hero-grid,
+  .contact-banner-grid,
+  .booking-layout {
     grid-template-columns: 1fr;
   }
 
-  .hero-art {
-    max-width: 320px;
-  }
-
-  .facts-row {
+  .room-cards-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .facts-row > div:nth-child(3) {
+  .quick-search,
+  .booking-filter-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .highlights-row {
+    grid-template-columns: 1fr;
+  }
+
+  .highlights-row > div {
     border-left: none;
+    border-top: 1px solid var(--color-border);
     padding-left: 0;
   }
 
-  .info-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .footer-grid {
-    grid-template-columns: 1fr;
+  .highlights-row > div:first-child {
+    border-top: none;
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .topbar .container span:last-child {
     display: none;
   }
 
-  .site-nav {
-    gap: var(--space-2);
-    font-size: 0.95rem;
-  }
-
-  /* Prisen flytter ned under beskrivelsen på smalle skærme */
-  .room {
-    grid-template-columns: 2.5rem 1fr;
-  }
-
-  .room-price {
-    grid-column: 2;
-    text-align: left;
-  }
-
-  .room-price strong {
-    display: inline;
-    font-size: 1.3rem;
-  }
-
-  .info-grid {
+  .room-cards-grid,
+  .quick-search,
+  .booking-filter-bar,
+  .select-room-card,
+  .booking-item,
+  .booking-meta-grid,
+  .footer-grid {
     grid-template-columns: 1fr;
   }
 }
