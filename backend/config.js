@@ -63,4 +63,17 @@ config.databaseUrl = requireEnv('DATABASE_URL');
 // Mistral over HTTPS og aldrig til browseren.
 config.aiApiKey = process.env.AI_API_KEY || null;
 
+// Twilio-oplysninger til afsendelse af SMS og kontrol af webhook-signaturer.
+// De er ikke påkrævet ved opstart, så appen kan starte uden Twilio-konto lokalt.
+// De tjekkes først i services/sms.js, når SMS sendes eller webhooks verificeres.
+config.twilio = {
+  accountSid: process.env.TWILIO_ACCOUNT_SID || null,
+  authToken: process.env.TWILIO_AUTH_TOKEN || null,
+  phoneNumber: process.env.TWILIO_PHONE_NUMBER || null,
+};
+
+// Når SMS_DRY_RUN=true, simuleres udgående SMS'er lokalt uden at kalde Twilio,
+// så udvikling og test ikke bruger credits.
+config.smsDryRun = process.env.SMS_DRY_RUN === 'true';
+
 module.exports = { config, requireEnv };

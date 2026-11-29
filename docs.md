@@ -24,12 +24,13 @@ Kommandoer til installation, start og test. Hvilke miljøvariabler der kræves (
 - `npm run dev` eller `npm start`
 - Hotellet: `http://localhost:3000`. Admin: `http://admin.localhost:3000`
 - Test: `curl http://localhost:3000/api/health` (i Windows PowerShell: `curl.exe`)
-- Miljøvariabler: `NODE_ENV` (standard `development`), `PORT` (standard `3000`), `PUBLIC_URL` og `ADMIN_URL` (standard `http://localhost:PORT` og `http://admin.localhost:PORT`). I produktion skal `PUBLIC_URL` og `ADMIN_URL` være sat, ellers starter appen ikke. `JWT_SECRET` (mindst 32 tegn) og `DATABASE_URL` er påkrævet overalt, også lokalt. Se "Udviklingsdatabase via SSH-tunnel" nedenfor. `AI_API_KEY` (Mistral) er valgfri: appen starter uden, og nøglen kræves først, når AI'en kaldes
+- Miljøvariabler: `NODE_ENV` (standard `development`), `PORT` (standard `3000`), `PUBLIC_URL` og `ADMIN_URL` (standard `http://localhost:PORT` og `http://admin.localhost:PORT`). I produktion skal `PUBLIC_URL` og `ADMIN_URL` være sat, ellers starter appen ikke. `JWT_SECRET` (mindst 32 tegn) og `DATABASE_URL` er påkrævet overalt, også lokalt. Se "Udviklingsdatabase via SSH-tunnel" nedenfor. `AI_API_KEY` (Mistral) og `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` er valgfrie ved opstart og kræves først, når AI eller SMS bruges. `SMS_DRY_RUN=true` simulerer udgående SMS uden at kalde Twilio
 - Mål bcrypts svartid: `node backend/scripts/measureBcrypt.js`
 - Test login-grundlaget: `node tests/loginGrundlag.js` (kræver udviklingsdatabasen)
 - Test engangskode-grundlaget: `node tests/otpGrundlag.js` (kræver ingen database)
 - Test AI-grundlaget: `node tests/aiGrundlag.js` (kræver udviklingsdatabasen med migrationer og seed og `AI_API_KEY`)
 - Test AI-assistentens svar: `node tests/aiSvar.js` (samme krav)
+- Test SMS-grundlaget: `node tests/smsGrundlag.js` (0 credits, kræver ingen database). Live-test af én rigtig SMS: `node tests/smsGrundlag.js --send +45...`
 
 ### Udviklingsdatabase via SSH-tunnel
 Appen starter ikke uden `DATABASE_URL` og `JWT_SECRET`. Gruppen deler én udviklingsdatabase, `opally_dev`, på database-Dropletten med fiktive testdata. Ingen skal installere PostgreSQL lokalt. Database-Dropletten kan kun nås fra app-Dropletten, så forbindelsen går gennem en SSH-tunnel over app-Dropletten:
@@ -62,14 +63,14 @@ backend/
   app.js, server.js, config.js, errors.js, cookies.js
   db/          pool.js, seed.sql, migrations/001_create_users.sql, 002_create_sessions.sql, 003_create_otp_codes.sql, 004_create_hotel_knowledge.sql
   middleware/  checkOrigin.js, errorHandler.js, notFound.js, requireAdminHost.js
-  routes/      health.js
-  services/    passwords.js, sessions.js, ai.js, mistral.js
+  routes/      health.js, webhooks.js
+  services/    passwords.js, sessions.js, ai.js, mistral.js, sms.js
   validation/  auth.js
   scripts/     measureBcrypt.js, migrate.js, seed.js
 frontend/
   hotel/index.html, hotel/css/hotel.css, admin/login.html, shared/base.css
 tests/
-  loginGrundlag.js, aiGrundlag.js, aiSvar.js
+  loginGrundlag.js, aiGrundlag.js, aiSvar.js, smsGrundlag.js
 ecosystem.config.js
 deploy/
   nginx/       quietdesk-http.conf, quietdesk-https.conf
@@ -94,13 +95,13 @@ deploy/
 
 ### backend/app.js
 - Formål: sætter Express-appen sammen: body-parsing, cookies, ruter, statiske filer, 404 og fejlhåndtering
-- Vigtigste funktioner: `trust proxy` sat til loopback, `X-Powered-By` slået fra, body-grænse på 10 kB, `checkOrigin` på alle `/api`-ruter, statiske filer valgt ud fra Host-headeren
+- Vigtigste funktioner: `trust proxy` sat til loopback, `X-Powered-By` slået fra, body-grænse på 10 kB, `checkOrigin` på alle `/api`-ruter (men ikke på `/webhooks`), statiske filer valgt ud fra Host-headeren
 - Fagbegreber i filen: middleware, HTTP-headers (Host, X-Forwarded-For), reverse proxy, CSRF-beskyttelse
-- Afhænger af: `express`, `cookie-parser`, `middleware/*`, `routes/health.js`
+- Afhænger af: `express`, `cookie-parser`, `middleware/*`, `routes/health.js`, `routes/webhooks.js`
 
 ### backend/config.js
 - Formål: læser miljøvariabler fra `.env` ét sted
-- Vigtigste funktioner: `config` (nodeEnv, host, port, isProduction, publicUrl, adminUrl, jwtSecret, databaseUrl, aiApiKey) og `requireEnv(name)`, der stopper appen, hvis en påkrævet variabel mangler. `publicUrl` og `adminUrl` er påkrævede i produktion og har localhost-adresser som standard lokalt. `aiApiKey` er null, hvis `AI_API_KEY` mangler. Den tjekkes først i `services/mistral.js`
+- Vigtigste funktioner: `config` (nodeEnv, host, port, isProduction, publicUrl, adminUrl, jwtSecret, databaseUrl, aiApiKey, twilio, smsDryRun) og `requireEnv(name)`, der stopper appen, hvis en påkrævet variabel mangler. `publicUrl` og `adminUrl` er påkrævede i produktion og har localhost-adresser som standard lokalt. `aiApiKey` og `twilio`-oplysningerne er null, hvis de mangler, og tjekkes først, når de bruges. `smsDryRun` er true, når `SMS_DRY_RUN=true`
 - Fagbegreber i filen: beskyttelse af hemmeligheder (API-nøgler holdes ude af koden)
 - Afhænger af: `dotenv`
 
@@ -190,6 +191,12 @@ deploy/
 - Fagbegreber i filen: HTTPS og TLS, REST-API med JSON, Bearer-token i Authorization-headeren, timeout, beskyttelse af API-nøgler (kun på serveren)
 - Afhænger af: `config.js`
 
+### backend/services/sms.js
+- Formål: den eneste fil, der taler med Twilio og verificerer Twilios webhook-signaturer
+- Vigtigste funktioner: `isValidE164(phone)`, `sendSms(to, body, options)` (validerer E.164 og længde på maks 1600 tegn, sender over HTTPS til Twilios REST-API eller simulerer lokalt ved `SMS_DRY_RUN=true` / `{ dryRun: true }`, og sætter `statusCallback` når `PUBLIC_URL` bruger HTTPS), `verifyWebhookSignature(signature, url, params)` og `computeTestWebhookSignature(url, params)`
+- Fagbegreber i filen: HTTPS/TLS, HTTP Basic Auth, HMAC-SHA1 webhook-signatur, validering på serveren, måling af svartid
+- Afhænger af: `twilio`, `crypto`, `config.js`, `errors.js`
+
 ### backend/validation/auth.js
 - Formål: validering på serveren af input til oprettelse, login og profil. Returnerer et rent objekt eller kaster `AppError(400)`
 - Vigtigste funktioner: `validateSignup` (name, email, phone, password, valgfrit sms_opt_in), `validateLogin` (email, password) og `validateProfileUpdate` (name, phone, sms_opt_in, mindst ét felt)
@@ -215,6 +222,12 @@ deploy/
 
 ### backend/routes/health.js
 - Formål: `GET /api/health` til ping- og oppetidstests. Rører ikke databasen
+
+### backend/routes/webhooks.js
+- Formål: modtager indgående webhooks fra Twilio (`POST /webhooks/twilio/sms` og `POST /webhooks/twilio/status`)
+- Vigtigste funktioner: middlewaret `requireTwilioSignature` tjekker `X-Twilio-Signature` ud fra den offentlige URL (`PUBLIC_URL + req.originalUrl`) og afviser ugyldige requests med `403`. Indgående SMS svarer hurtigt med `200 OK` og tomt TwiML-XML (`<Response></Response>`). Status-webhook svarer `204`. Logger kun `MessageSid` og status, aldrig afsendernummer eller beskedtekst
+- Fagbegreber i filen: webhook, HMAC-SHA1-signatur, reverse proxy (offentlig vs. intern URL), ingen persondata i logs
+- Afhænger af: `express`, `config.js`, `errors.js`, `services/sms.js`
 
 ### tests/loginGrundlag.js
 - Formål: tester login-grundlaget uden login-ruter. Skriver OK eller FEJL pr. test og afslutter med exit-kode 1, hvis noget fejler
@@ -242,6 +255,11 @@ deploy/
 - Den fiktive booking findes kun i testscriptet, fordi tabellen `bookings` ikke er lavet endnu
 - Afhænger af: udviklingsdatabasen med migrationer og seed, `AI_API_KEY` i `.env` og internetforbindelse
 
+### tests/smsGrundlag.js
+- Formål: tester `services/sms.js` og `routes/webhooks.js`. Standardkørsel bruger 0 Twilio-credits og kræver ingen database
+- Tester: E.164-validering, afvisning af tom og for lang SMS, `dryRun`-afsendelse, HMAC-SHA1 signaturtjek, og rigtige HTTP POST-requests mod `/webhooks/twilio/sms` og `/webhooks/twilio/status` (gyldig signatur, forfalsket signatur, manglende signatur, ændret body og manglende felter). Med `--send +45...` sendes én rigtig test-SMS via Twilio
+- Afhænger af: `backend/app.js`, `backend/services/sms.js` og `.env` (kun ved `--send`)
+
 ### ecosystem.config.js
 - Formål: PM2-opsætning på serveren. Starter `backend/server.js` med `NODE_ENV=production`
 
@@ -268,6 +286,8 @@ deploy/
 | Metode | Sti | Hvad den gør | Kræver login | Fil |
 |---|---|---|---|---|
 | GET | `/api/health` | Svarer `{ status, time, uptime_seconds }` | Nej | `backend/routes/health.js` |
+| POST | `/webhooks/twilio/sms` | Modtager indgående SMS fra Twilio og svarer med tomt TwiML | Twilio-signatur | `backend/routes/webhooks.js` |
+| POST | `/webhooks/twilio/status` | Modtager leveringsstatus for udgående SMS fra Twilio | Twilio-signatur | `backend/routes/webhooks.js` |
 
 ## Data
 Hvad der gemmes, hvor det gemmes, og hvad der er krypteret eller hashet.
@@ -286,6 +306,7 @@ Hvilke API'er appen kalder, hvad de bruges til, og hvordan fejl og ventetid hån
 | Tjeneste | Bruges til | Protokol | Fejl og ventetid | Fil |
 |---|---|---|---|---|
 | Mistral (`api.mistral.ai`) | AI-svar og forslag til ændringer til gæsten (endnu ikke koblet på et flow) | HTTPS POST med JSON. Nøglen fra `AI_API_KEY` i `Authorization: Bearer` | Timeout efter 15 sekunder. HTTP-fejl og netværksfejl kastes som fejl med forklaring | `backend/services/mistral.js` |
+| Twilio (`api.twilio.com`) | Sender udgående SMS og leverer indgående SMS samt leveringsstatus via webhooks | HTTPS POST med HTTP Basic Auth udadtil og `X-Twilio-Signature` (HMAC-SHA1) indadtil | Validering af E.164 og længde før kald. Ugyldig webhook-signatur afvises med `403`. `SMS_DRY_RUN=true` simulerer uden kald | `backend/services/sms.js`, `backend/routes/webhooks.js` |
 
 ## Drift
 Server, proceshåndtering, domæne, certifikat, og hvordan en ny version lægges op.
