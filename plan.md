@@ -66,21 +66,21 @@ Login, engangskoder og AI-svar er tilføjet. Resten tilføjes, når `specs.md` e
 - [~] Mål svartiden for bcrypt ved cost 10, 12 og 14, og vælg cost-faktor
 - [x] Hjælpefunktioner til sessioner: opret session-id, signér og verificér JWT, tilbagekald session
 - [x] Hjælpefunktioner, der sætter og rydder `__Host-guest` og `__Host-staff` med de rigtige flag
-- [ ] Middleware `requireAuth`: tjek JWT'ens signatur og udløb, og slå sessionen op
-- [ ] Middleware `requireRole`: tjek rollen på serveren
-- [ ] Middleware, der kun tillader admin-ruter via admin-subdomænet
+- [x] Middleware `requireAuth`: tjek JWT'ens signatur og udløb, og slå sessionen op
+- [x] Middleware `requireRole`: tjek rollen på serveren
+- [x] Middleware, der kun tillader admin-ruter via admin-subdomænet
 - [x] Middleware, der afviser POST, PATCH og DELETE, hvis `Origin` ikke er vores egen host
 - [x] Validering på serveren af input til oprettelse, login og profil
-- [ ] `POST /api/auth/signup`
-- [ ] `POST /api/auth/login` med samme fejlbesked og dummy-hash ved ukendt e-mail
-- [ ] `POST /api/auth/logout`, der tilbagekalder sessionen og rydder cookien
-- [ ] `GET /api/me` og `PATCH /api/me`
+- [x] `POST /api/auth/signup`
+- [x] `POST /api/auth/login` med samme fejlbesked og dummy-hash ved ukendt e-mail
+- [x] `POST /api/auth/logout`, der tilbagekalder sessionen og rydder cookien
+- [x] `GET /api/me` og `PATCH /api/me`
 - [ ] Rate limiting på oprettelse, login og udsendelse af engangskoder, og `trust proxy` sat til Nginx
 - [ ] Sider: opret profil, log ind, bekræft kode og min profil (HTML, CSS og `fetch()`)
-- [ ] Script, der opretter en personalebruger på serveren
-- [ ] `POST /api/admin/auth/login` (password)
-- [ ] `POST /api/admin/auth/logout`
-- [ ] Login-side på admin-subdomænet
+- [x] Script, der opretter en personalebruger på serveren
+- [x] `POST /api/admin/auth/login` (password)
+- [x] `POST /api/admin/auth/logout`
+- [x] Login-side på admin-subdomænet
 - [ ] Test med curl og Burp Suite: ændret JWT, udløbet JWT, genbrug efter logout, cookie-flag, cookie sendt til forkert host, CSRF fra fremmed `Origin`, for mange loginforsøg
 
 ### Engangskoder (F8, F17)

@@ -8,9 +8,13 @@ const cookieParser = require('cookie-parser');
 
 const { isAdminHost } = require('./middleware/requireAdminHost');
 const checkOrigin = require('./middleware/checkOrigin');
+const { globalApiLimiter } = require('./middleware/rateLimits');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 const healthRouter = require('./routes/health');
+const authRouter = require('./routes/auth');
+const meRouter = require('./routes/me');
+const adminAuthRouter = require('./routes/admin/auth');
 const webhooksRouter = require('./routes/webhooks');
 
 const app = express();
@@ -34,8 +38,13 @@ app.use(cookieParser());                                           // læser Coo
 // Ligger før API-ruterne, men ikke foran /webhooks, som ikke har en Origin.
 app.use('/api', checkOrigin);
 
-// API-ruter
+// API-ruter. /api/health ligger uden for den globale rate limit, så ping- og
+// oppetidstests altid får svar.
 app.use('/api/health', healthRouter);
+app.use('/api', globalApiLimiter);
+app.use('/api/auth', authRouter);
+app.use('/api/me', meRouter);
+app.use('/api/admin/auth', adminAuthRouter);
 
 // Webhook-ruter fra Twilio og Mailgun. Ligger uden for /api, så checkOrigin
 // ikke afviser dem (eksterne tjenester sender ikke Origin-header, men i stedet

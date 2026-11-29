@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Min profil – Hotellet</title>
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/css/hotel.css">
+</head>
+<body>
+  <!-- Gæstens egen profil (F8, F9). Henter GET /api/me og opdaterer med PATCH /api/me.
+       Er gæsten ikke logget ind (401), sendes browseren videre til /login.html. -->
+
+  <div class="topbar">
+    <div class="container">
+      <span>Reception kl. 7–22</span>
+      <span>Skriv til os døgnet rundt på SMS eller e-mail</span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/">Hotellet</a>
+      <nav class="site-nav" aria-label="Hovedmenu">
+        <a href="/">Forside</a>
+        <a href="/bookings.html">Mine bookinger</a>
+        <a href="/profile.html">Min profil</a>
+        <button type="button" class="button button-outline" id="logout-btn">Log ud</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="profile-wrap">
+      <div class="card">
+        <div class="card-body">
+          <span class="eyebrow">Gæsteprofil</span>
+          <h1>Min profil</h1>
+          <p class="muted" id="profile-email">Indlæser profil...</p>
+
+          <div class="status-list">
+            <div><strong>E-mailstatus:</strong> <span id="email-status">–</span></div>
+            <div><strong>Telefonstatus:</strong> <span id="phone-status">–</span></div>
+          </div>
+
+          <div id="profile-message" class="alert" role="alert" hidden></div>
+
+          <form id="profile-form" novalidate>
+            <div class="form-group">
+              <label for="name">Fulde navn</label>
+              <input id="name" name="name" type="text" maxlength="100" required>
+            </div>
+
+            <div class="form-group">
+              <label for="phone">Telefonnummer</label>
+              <input id="phone" name="phone" type="tel" placeholder="+4512345678" required>
+              <span class="form-hint">Ændrer du nummeret, skal det nye nummer bekræftes igen med en engangskode.</span>
+            </div>
+
+            <label class="checkbox-row">
+              <input id="sms_opt_in" name="sms_opt_in" type="checkbox">
+              <span>Modtag bookingbekræftelser på SMS</span>
+            </label>
+
+            <div class="form-actions">
+              <button type="submit" class="button" id="save-btn">Gem ændringer</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/shared/api.js"></script>
+  <script src="/js/profile.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Indbakke – QuietDesk Admin</title>
+  <link rel="stylesheet" href="/shared/base.css">
+</head>
+<body>
+  <!-- Startside for indlogget personale på admin-subdomænet.
+       Tjekker sessionen mod GET /api/admin/auth/me; uden gyldig __Host-staff-cookie
+       sendes browseren tilbage til /login.html. -->
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/inbox.html">QuietDesk Admin</a>
+      <nav class="site-nav" aria-label="Adminmenu">
+        <a href="/inbox.html">Indbakke</a>
+        <span class="muted" id="staff-name"></span>
+        <button type="button" class="button button-outline" id="logout-btn">Log ud</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="card-body">
+        <span class="eyebrow">Opally indbakke</span>
+        <h1>Åbne samtaler</h1>
+        <p class="muted" id="inbox-status">
+          Du er logget ind som personale. Samtaleoversigten kobles på, når samtaler og køen er oprettet.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/shared/api.js"></script>
+  <script src="/js/inbox.js"></script>
+</body>
+</html>

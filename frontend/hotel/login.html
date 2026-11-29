@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Log ind – Hotellet</title>
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/css/hotel.css">
+</head>
+<body>
+  <!-- Gæstelogin på hoveddomænet. Sender POST /api/auth/login med JSON via fetch()
+       og modtager sessionscookien __Host-guest (HttpOnly, Secure, SameSite=Lax). -->
+
+  <div class="topbar">
+    <div class="container">
+      <span>Reception kl. 7–22</span>
+      <span>Skriv til os døgnet rundt på SMS eller e-mail</span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/">Hotellet</a>
+      <nav class="site-nav" aria-label="Hovedmenu">
+        <a href="/">Forside</a>
+        <a href="/signup.html">Opret profil</a>
+        <a class="button" href="/book.html">Book værelse</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="auth-wrap">
+      <div class="card">
+        <div class="card-body">
+          <span class="eyebrow">Gæstelogin</span>
+          <h1>Log ind</h1>
+          <p class="muted">Log ind for at se dine bookinger og redigere din profil.</p>
+
+          <div id="login-message" class="alert" role="alert" hidden></div>
+
+          <form id="login-form" novalidate>
+            <div class="form-group">
+              <label for="email">E-mail</label>
+              <input id="email" name="email" type="email" autocomplete="email" required>
+            </div>
+
+            <div class="form-group">
+              <label for="password">Password</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="button" id="submit-btn">Log ind</button>
+              <a href="/signup.html">Har du ikke en profil? Opret her</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/shared/api.js"></script>
+  <script src="/js/login.js"></script>
+</body>
+</html>
