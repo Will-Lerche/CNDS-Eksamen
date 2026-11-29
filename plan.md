@@ -30,7 +30,7 @@ Status på arbejdet. Reglerne for filen står i `AGENTS.md`.
 - [x] Læg `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `specs.md`, `docs.md`, `plan.md`, `.gitignore` og `.env.example` i repoets rod
 - [ ] Bekræft, at hvert AI-værktøj indlæser `AGENTS.md`
 - [x] Opret Node.js-projektet, og skriv kommandoerne ind i `AGENTS.md`
-- [ ] Få en første version til at køre på en server i datacenternetværket
+- [x] Få en første version til at køre på en server i datacenternetværket
 - [x] Opret database-Dropletten i samme region og VPC som app-Dropletten
 - [x] Installér PostgreSQL, og lad den kun lytte på den private IP
 - [x] Opret databasen og en databasebruger til appen med begrænsede rettigheder
@@ -38,14 +38,14 @@ Status på arbejdet. Reglerne for filen står i `AGENTS.md`.
 - [x] Firewall (ufw) på database-Dropletten: port 5432 kun fra app-Dropletten
 - [x] Test forbindelsen fra app-Dropletten, og at port 5432 ikke kan nås udefra
 - [x] Opret den fælles udviklingsdatabase `opally_dev` på database-Dropletten, og test SSH-tunnelen
-- [ ] Registrér domænet hos name.com, og peg det på DigitalOceans nameservers
-- [ ] Opret DNS-records hos DigitalOcean: A for domænet, `www` og `admin`
+- [x] Registrér domænet hos name.com, og peg det på DigitalOceans nameservers
+- [x] Opret DNS-records hos DigitalOcean: A for domænet, `www` og `admin`
 - [ ] Opret Mailgun-konto (EU-region), og tilføj et mail-subdomæne med MX-, SPF- og DKIM-records
 - [ ] Opret Mailguns inbound route, der sender indgående e-mail til `/webhooks/mailgun/inbound`
-- [ ] Nginx: server blocks for domænet og `admin`, og HTTP omdirigeres til HTTPS
-- [ ] Certifikat fra Let's Encrypt for domænet, `www` og `admin`
+- [x] Nginx: server blocks for domænet og `admin`, og HTTP omdirigeres til HTTPS
+- [x] Certifikat fra Let's Encrypt for domænet, `www` og `admin`
 - [ ] Sikkerhedsheaders i Nginx (HSTS, Content-Security-Policy, nosniff, Referrer-Policy)
-- [ ] Firewall: ufw på app-Dropletten åbner kun 22, 80 og 443. Node lytter kun på `127.0.0.1`
+- [x] Firewall: ufw på app-Dropletten åbner kun 22, 80 og 443. Node lytter kun på `127.0.0.1`
 - [ ] Tilføj miljøvariablerne fra afsnit 6 i `specs.md` til `.env.example` (kun navne)
 
 ## Load balancing

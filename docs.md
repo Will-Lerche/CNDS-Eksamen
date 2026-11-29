@@ -316,16 +316,24 @@ To Droplets hos DigitalOcean i London med Ubuntu 24.04. De ligger i samme VPC (p
 
 | Droplet | Privat IP | Indhold |
 |---|---|---|
-| App-Dropletten | `10.106.0.3` | Node-appen er ikke lagt op endnu. PostgreSQL-klienten (`psql`) er installeret til test |
+| App-Dropletten | `10.106.0.3` | Node 22, PM2, Nginx og Certbot. Appen ligger i `/opt/CNDS-Eksamen`. PostgreSQL-klienten (`psql`) er installeret til test |
 | Database-Dropletten | `10.106.0.2` | PostgreSQL 16 |
 
 ### Domæne og DNS
 - Domænet `quietdesk.live` er registreret hos name.com og peger på DigitalOceans nameservere (`ns1`, `ns2` og `ns3.digitalocean.com`). DNS-zonen ligger hos DigitalOcean
 - A-records for `quietdesk.live`, `www` og `admin` peger på app-Droplettens offentlige IP
-- Testet direkte mod `ns1.digitalocean.com`: alle tre navne svarer med samme IP. Registret (RDAP) viser DigitalOceans nameservere. .live-zonen har endnu ikke lagt delegeringen ud, så navnene kan endnu ikke slås op gennem almindelige resolvere
+- Testet: alle tre navne svarer med app-Droplettens IP gennem 1.1.1.1 og 8.8.8.8
+
+### App-Dropletten
+- Appen er klonet fra GitHub til `/opt/CNDS-Eksamen` og installeret med `npm ci`
+- `.env` ligger i `/opt/CNDS-Eksamen` med rettighederne `600` (kun root kan læse den). Den har `NODE_ENV=production`, `PORT=3000`, `PUBLIC_URL=https://quietdesk.live`, `ADMIN_URL=https://admin.quietdesk.live`, sin egen `JWT_SECRET` og `DATABASE_URL` til `opally`
+- PM2 kører appen med `ecosystem.config.js` (én instans på port 3000). `pm2 save` og `pm2 startup` er kørt, så appen starter igen efter en genstart
+- Firewall (ufw): tillader 22, 80 og 443/tcp. Al anden indgående trafik afvises
+- Testet udefra: port 22, 80 og 443 svarer. Port 3000 (Node) og 5432 svarer ikke
+- En ny version lægges op med `cd /opt/CNDS-Eksamen`, `git pull`, `npm ci`, `npm run migrate` og `pm2 reload ecosystem.config.js`. Endnu ikke afprøvet
 
 ### Nginx og HTTPS
-Konfigurationen står i `deploy/nginx/`. Den er endnu ikke sat op på app-Dropletten. Sådan sættes den op (som root):
+Konfigurationen står i `deploy/nginx/` og er sat op på app-Dropletten med trinnene nedenfor (som root). Certifikatet er udstedt af Let's Encrypt, dækker `quietdesk.live`, `www` og `admin` og ligger i `/etc/letsencrypt/live/quietdesk.live/`.
 
 1. Installér Nginx og Certbot: `apt install nginx certbot`
 2. Lav mappen til Let's Encrypts kontrolfiler: `mkdir -p /var/www/certbot`
@@ -337,14 +345,16 @@ Konfigurationen står i `deploy/nginx/`. Den er endnu ikke sat op på app-Drople
 7. Kopiér og link `quietdesk-https.conf` på samme måde som i trin 3, og kør `nginx -t` og `systemctl reload nginx` igen
 8. Test: `curl -I http://quietdesk.live` giver `301` til `https://`. `curl https://quietdesk.live/api/health` og `curl https://admin.quietdesk.live/api/health` svarer fra appen. `certbot renew --dry-run` tester fornyelsen. Certbot fornyer selv certifikatet (systemd-timer), og `--deploy-hook` genindlæser Nginx bagefter
 
+Testet udefra: HTTP giver `301` til HTTPS. `/api/health` svarer på både `quietdesk.live` og `admin.quietdesk.live`. `www.quietdesk.live` omdirigeres til `quietdesk.live`. Requests direkte til IP'en lukkes uden svar på port 80 og får afbrudt TLS-handshaket på 443. `certbot renew --dry-run` er endnu ikke kørt
+
 ### Database-Dropletten
 - Database `opally` med brugeren `opally_app`. Brugeren er ikke superbruger og kan ikke oprette databaser eller roller. Den må oprette tabeller i skemaet `public` (til migrationerne). Andre brugere har ingen adgang til databasen
-- Passwordet til `opally_app` står kun i `.env` på app-Dropletten som en del af `DATABASE_URL`: `postgresql://opally_app:<password>@10.106.0.2:5432/opally`
+- Passwordet til `opally_app` står kun i `/opt/CNDS-Eksamen/.env` på app-Dropletten som en del af `DATABASE_URL`: `postgresql://opally_app:<password>@10.106.0.2:5432/opally`
 - `postgresql.conf`: `listen_addresses = 'localhost,10.106.0.2'`. PostgreSQL lytter ikke på den offentlige IP
 - `pg_hba.conf`: `host opally opally_app 10.106.0.3/32 scram-sha-256`. Kun app-Dropletten må logge ind udefra, kun som `opally_app` og kun i `opally`
 - Firewall (ufw): tillader SSH og port 5432/tcp fra `10.106.0.3`. Al anden indgående trafik afvises
 - Testet: `psql` fra app-Dropletten forbinder som `opally_app` til `10.106.0.2`. `Test-NetConnection` til database-Droplettens offentlige IP på port 5432 fejler
-- Tabellerne er ikke oprettet endnu. Det sker med `npm run migrate` på app-Dropletten, når koden er lagt op
+- `npm run migrate` (4 migrationer) og `npm run seed` er kørt mod `opally` fra app-Dropletten
 - Udviklingsdatabasen `opally_dev` med brugeren `opally_dev` er adskilt fra `opally`. Brugeren har de samme begrænsede rettigheder som `opally_app`, men kun i `opally_dev`. `pg_hba.conf`: `host opally_dev opally_dev 10.106.0.3/32 scram-sha-256`. Gruppen når den gennem SSH-tunnelen (se "Udviklingsdatabase via SSH-tunnel")
 - Testet: gennem tunnelen er forbindelsen logget ind som `opally_dev` i `opally_dev`, og PostgreSQL ser klienten som `10.106.0.3`. `npm run migrate` (4 migrationer), `npm run seed` (13 emner) og `node tests/loginGrundlag.js` er kørt mod den
 
