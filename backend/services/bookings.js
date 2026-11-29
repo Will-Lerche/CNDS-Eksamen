@@ -270,7 +270,7 @@ async function createBooking(userId, input) {
       userId,
       bookingId,
       'booking_created',
-      `Tak for din booking #${booking.id} hos QuietDesk Hotel (${booking.room_type_name}, ${booking.check_in} til ${booking.check_out}, ankomst kl. ${booking.arrival_time}, total ${booking.total_price} kr.). Skriv gerne hertil ved spørgsmål.`
+      `Tak for din booking hos QuietDesk Hotel (${booking.room_type_name}, ${booking.check_in} til ${booking.check_out}, ankomst kl. ${booking.arrival_time}, total ${booking.total_price.toLocaleString('da-DK')} kr.). Skriv gerne hertil, hvis du har spørgsmål.`
     );
     await client.query('COMMIT');
     return { booking, created: true };
@@ -385,7 +385,7 @@ async function updateUserBooking(userId, bookingId, changes) {
       userId,
       bookingId,
       'booking_changed',
-      `Din booking #${updated.id} hos QuietDesk Hotel er nu opdateret: ${summaryText}.`
+      `Din booking hos QuietDesk Hotel er nu opdateret: ${summaryText}.`
     );
     await client.query('COMMIT');
     return updated;
@@ -438,7 +438,7 @@ async function cancelUserBooking(userId, bookingId) {
       userId,
       bookingId,
       'booking_cancelled',
-      `Din booking #${cancelled.id} (${cancelled.check_in} til ${cancelled.check_out}) hos QuietDesk Hotel er nu afbestilt.`
+      `Din booking (${cancelled.check_in} til ${cancelled.check_out}) hos QuietDesk Hotel er nu afbestilt.`
     );
     await client.query('COMMIT');
     return cancelled;

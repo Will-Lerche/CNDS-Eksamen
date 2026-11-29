@@ -265,7 +265,7 @@ function formatChangedFieldsDanish(before, after) {
           channel: 'sms',
           recipient: booking.user_phone,
           template: 'booking_changed',
-          body: `Din booking #${booking.id} hos QuietDesk Hotel er nu bekræftet opdateret: ${changeSummary}.`,
+          body: `Din booking hos QuietDesk Hotel er nu opdateret: ${changeSummary}.`,
         },
         client
       );

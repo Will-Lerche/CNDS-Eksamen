@@ -134,7 +134,9 @@ async function findVerifiedBookingForContact(channel, contact) {
   return { ...row, id: Number(row.id) };
 }
 
-// Finder næste ubehandlede indgående gæstebesked på en samtale, hvor AI'en stadig har styringen.
+// Finder næste ubehandlede indgående gæstebesked på en samtale, hvor personalet
+// endnu ikke aktivt har overtaget ('ai' eller 'waiting'). Så kan gæsten stadig
+// chatte videre med AI'en, selvom en tidligere besked venter på opfølgning fra personalet.
 async function findNextUnprocessedGuestMessage() {
   const result = await pool.query(
     `SELECT m.id AS message_id, m.conversation_id, m.channel, c.contact
@@ -143,7 +145,7 @@ async function findNextUnprocessedGuestMessage() {
      LEFT JOIN ai_actions a ON a.message_id = m.id
      WHERE m.direction = 'inbound'
        AND m.sender = 'guest'
-       AND c.status = 'ai'
+       AND c.status IN ('ai', 'waiting')
        AND a.id IS NULL
      ORDER BY m.created_at ASC
      LIMIT 1`
@@ -159,7 +161,7 @@ async function processInboundMessageWithAi(conversationId, messageId) {
 
   const convRes = await pool.query('SELECT * FROM conversations WHERE id = $1', [conversationId]);
   const conversation = convRes.rows[0];
-  if (!conversation || conversation.status !== 'ai') {
+  if (!conversation || !['ai', 'waiting'].includes(conversation.status)) {
     return null;
   }
 
@@ -206,7 +208,10 @@ async function processInboundMessageWithAi(conversationId, messageId) {
   }
 
   const totalMs = Date.now() - startedAt;
-  const nextStatus = finalOutcome === 'handover' ? 'waiting' : 'ai';
+  // Hvis samtalen allerede venter på personalet, beholder vi status 'waiting',
+  // så personalet stadig ser den i indbakken, indtil en medarbejder svarer.
+  const nextStatus =
+    finalOutcome === 'handover' || conversation.status === 'waiting' ? 'waiting' : 'ai';
 
   const lastGuestMsg = [...history].reverse().find((m) => m.sender === 'guest');
   const summaryText = lastGuestMsg ? lastGuestMsg.text.slice(0, 180) : conversation.summary;

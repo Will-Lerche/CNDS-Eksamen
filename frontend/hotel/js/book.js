@@ -298,7 +298,7 @@ bookingForm.addEventListener('submit', async (event) => {
       { 'Idempotency-Key': idempotencyKey }
     );
     const b = data.booking;
-    confirmTitle.textContent = `Booking #${b.id} er bekræftet`;
+    confirmTitle.textContent = 'Tak for din booking!';
     confirmDetails.textContent =
       `${b.room_type_name} (værelse ${b.room_number}) fra ${b.check_in} til ${b.check_out} ` +
       `· Forventet ankomst kl. ${b.arrival_time} · Totalpris ${b.total_price.toLocaleString('da-DK')} kr.`;
