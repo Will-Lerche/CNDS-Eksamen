@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 48" fill="none">
+  <!-- QuietDesk-logo (uden .Live) i projektets nordiske farvepalette -->
+  <g transform="translate(2, 4)">
+    <path d="M2 31h38v3.6H2V31z" fill="#1f4d3f"/>
+    <path d="M6 27.5c0-8.8 6.7-16 15-16s15 7.2 15 16H6z" stroke="#1f4d3f" stroke-width="3.4" stroke-linejoin="round"/>
+    <path d="M12.5 25.5c1.1-4.2 3.9-7.2 7.5-8.2" stroke="#1f4d3f" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="37.5" cy="11.5" r="3.4" fill="#c9a97a"/>
+  </g>
+  <text x="54" y="33" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="27" font-weight="600" letter-spacing="-0.02em" fill="#1f2a26">QuietDesk</text>
+</svg>

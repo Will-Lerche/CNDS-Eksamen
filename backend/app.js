@@ -14,6 +14,8 @@ const errorHandler = require('./middleware/errorHandler');
 const healthRouter = require('./routes/health');
 const authRouter = require('./routes/auth');
 const meRouter = require('./routes/me');
+const roomsRouter = require('./routes/rooms');
+const bookingsRouter = require('./routes/bookings');
 const adminAuthRouter = require('./routes/admin/auth');
 const webhooksRouter = require('./routes/webhooks');
 
@@ -44,6 +46,8 @@ app.use('/api/health', healthRouter);
 app.use('/api', globalApiLimiter);
 app.use('/api/auth', authRouter);
 app.use('/api/me', meRouter);
+app.use('/api/rooms', roomsRouter);
+app.use('/api/bookings', bookingsRouter);
 app.use('/api/admin/auth', adminAuthRouter);
 
 // Webhook-ruter fra Twilio og Mailgun. Ligger uden for /api, så checkOrigin

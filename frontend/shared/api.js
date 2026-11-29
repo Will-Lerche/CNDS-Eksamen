@@ -3,11 +3,11 @@
 // Content-Type: application/json ved requests med body. Alle fejl fra serveren
 // har formen { error: "besked på dansk" }.
 
-async function apiRequest(method, path, body) {
+async function apiRequest(method, path, body, extraHeaders) {
   const options = {
     method: method,
     credentials: 'same-origin',
-    headers: {},
+    headers: Object.assign({}, extraHeaders || {}),
   };
 
   if (body !== undefined) {

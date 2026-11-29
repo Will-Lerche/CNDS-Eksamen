@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mine bookinger – QuietDesk Hotel</title>
+  <link rel="icon" type="image/svg+xml" href="/shared/favicon.svg">
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/css/hotel.css">
+</head>
+<body>
+  <!-- Gæstens oversigt over egne bookinger (F11). Henter GET /api/bookings og giver
+       mulighed for at ændre ankomsttid, hund og bemærkning (PATCH) eller afbestille (DELETE). -->
+
+  <div class="topbar">
+    <div class="container">
+      <span>Vesterbrogade 42 · København V</span>
+      <span>Tlf. +45 93 70 69 67</span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/" aria-label="QuietDesk Hotel forside">
+        <img class="brand-logo" src="/shared/logo.svg" alt="QuietDesk">
+      </a>
+      <nav class="site-nav" aria-label="Hovedmenu">
+        <a href="/">Forside</a>
+        <a href="/book.html">Book værelse</a>
+        <a href="/profile.html">Min profil</a>
+        <button type="button" class="button button-outline" id="logout-btn">Log ud</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Dine ophold</span>
+        <h1>Mine bookinger</h1>
+      </div>
+      <a class="button" href="/book.html">Ny booking</a>
+    </div>
+
+    <div id="bookings-message" class="alert" role="alert" hidden></div>
+    <div id="bookings-list" class="bookings-list">
+      <p class="muted">Indlæser dine bookinger...</p>
+    </div>
+  </main>
+
+  <script src="/shared/api.js"></script>
+  <script src="/js/bookings.js"></script>
+</body>
+</html>

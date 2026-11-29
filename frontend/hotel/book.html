@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book værelse – QuietDesk Hotel</title>
+  <link rel="icon" type="image/svg+xml" href="/shared/favicon.svg">
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/css/hotel.css">
+</head>
+<body>
+  <!-- Booking-side (F10). Henter ledighed og totalpris direkte fra serveren via
+       GET /api/rooms/availability og opretter bookingen med POST /api/bookings og
+       en unik Idempotency-Key-header. Indeholder ingen kortfelter (Demo – ingen betaling). -->
+
+  <div class="topbar">
+    <div class="container">
+      <span>Vesterbrogade 42 · København V</span>
+      <span>Tlf. +45 93 70 69 67</span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/" aria-label="QuietDesk Hotel forside">
+        <img class="brand-logo" src="/shared/logo.svg" alt="QuietDesk">
+      </a>
+      <nav class="site-nav" aria-label="Hovedmenu">
+        <a href="/">Forside</a>
+        <a id="nav-bookings" href="/bookings.html" hidden>Mine bookinger</a>
+        <a id="nav-account" href="/login.html">Log ind</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="fade-up">
+      <span class="eyebrow">Reservation</span>
+      <h1>Book dit ophold</h1>
+      <p class="muted">Vælg datoer, antal gæster og værelse. Pris og ledighed beregnes live på serveren.</p>
+    </div>
+
+    <!-- Filterbjælke til datoer, gæster og hund -->
+    <section class="booking-filter-bar" aria-label="Søg ledighed">
+      <div>
+        <label for="check-in">Check-in</label>
+        <input id="check-in" type="date" required>
+      </div>
+      <div>
+        <label for="check-out">Check-out</label>
+        <input id="check-out" type="date" required>
+      </div>
+      <div>
+        <label for="guests">Antal gæster</label>
+        <select id="guests">
+          <option value="1">1 gæst</option>
+          <option value="2" selected>2 gæster</option>
+          <option value="3">3 gæster</option>
+          <option value="4">4 gæster</option>
+        </select>
+      </div>
+      <label class="checkbox-row" style="margin: 0 0 0.5rem;">
+        <input id="dog" type="checkbox">
+        <span>Med hund (+150 kr./nat)</span>
+      </label>
+    </section>
+
+    <div id="booking-message" class="alert" role="alert" hidden></div>
+
+    <!-- Bekræftelseskort (vises når bookingen er gennemført) -->
+    <section id="confirmation-section" class="card" hidden>
+      <div class="card-body">
+        <span class="eyebrow">Booking bekræftet</span>
+        <h2 id="confirm-title">Tak for din booking</h2>
+        <p id="confirm-details" class="muted"></p>
+        <div class="form-actions">
+          <a class="button" href="/bookings.html">Gå til Mine bookinger</a>
+          <a class="button button-outline" href="/">Tilbage til forsiden</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- To-spaltet booking-layout: værelser til venstre, opsummering til højre -->
+    <div id="booking-workspace" class="booking-layout">
+      <div>
+        <div id="rooms-list" class="selectable-rooms">
+          <p class="muted">Søger efter ledige værelser...</p>
+        </div>
+      </div>
+
+      <aside class="card summary-card">
+        <div class="card-body">
+          <span class="eyebrow">Din opsummering</span>
+          <h2 id="summary-room-name">Vælg et værelse</h2>
+
+          <div class="summary-rows">
+            <div class="summary-row">
+              <span class="muted">Periode</span>
+              <strong id="summary-dates">–</strong>
+            </div>
+            <div class="summary-row">
+              <span class="muted">Nætter & gæster</span>
+              <span id="summary-meta">–</span>
+            </div>
+            <div class="summary-row" id="summary-dog-row" hidden>
+              <span class="muted">Hundetillæg</span>
+              <span id="summary-dog-fee">–</span>
+            </div>
+            <div class="summary-row summary-total">
+              <span>Totalpris</span>
+              <strong id="summary-total">–</strong>
+            </div>
+          </div>
+
+          <form id="booking-form" novalidate>
+            <div class="form-group">
+              <label for="arrival-time">Forventet ankomsttid</label>
+              <input id="arrival-time" name="arrival_time" type="time" value="16:00" required>
+            </div>
+
+            <div class="form-group">
+              <label for="note">Bemærkning (valgfri)</label>
+              <textarea id="note" name="note" rows="3" maxlength="500" placeholder="Fx ønske om stille værelse eller sen ankomst"></textarea>
+            </div>
+
+            <div class="demo-payment-box">
+              <strong>Demo – ingen betaling</strong><br>
+              Dette er et eksamensprojekt med fiktive bookinger. Der indtastes ingen betalingskort.
+            </div>
+
+            <div id="login-notice" class="alert alert-error" hidden>
+              Du skal være logget ind for at gennemføre en booking.
+              <a href="/login.html">Log ind</a> eller <a href="/signup.html">opret profil</a>.
+            </div>
+
+            <button type="submit" class="button" id="confirm-btn" style="width: 100%;" disabled>
+              Bekræft booking
+            </button>
+          </form>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="/shared/api.js"></script>
+  <script src="/js/book.js"></script>
+</body>
+</html>

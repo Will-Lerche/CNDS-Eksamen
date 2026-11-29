@@ -32,6 +32,7 @@ Kommandoer til installation, start og test. Hvilke miljøvariabler der kræves (
 - Test AI-assistentens svar: `node tests/aiSvar.js` (samme krav)
 - Test SMS-grundlaget: `node tests/smsGrundlag.js` (0 credits, kræver ingen database). Live-test af én rigtig SMS: `node tests/smsGrundlag.js --send +45...`
 - Test login-, profil- og admin-ruterne: `node tests/authRuter.js` (kræver udviklingsdatabasen)
+- Test værelser og bookinger: `node tests/bookingsRuter.js` (kræver udviklingsdatabasen med migration 005 og seed)
 - Chat med AI-botten i terminalen (0 SMS-credits): `node tests/chatMedAi.js` (eller `node tests/chatMedAi.js --booking`)
 - Opret en personalebruger: `node backend/scripts/createStaff.js "Navn" "email@quietdesk.live" "PasswordMindst10Tegn"`
 
@@ -64,18 +65,18 @@ Strukturen er beskrevet i `AGENTS.md`. Indtil videre findes:
 ```
 backend/
   app.js, server.js, config.js, errors.js, cookies.js
-  db/          pool.js, seed.sql, migrations/001_create_users.sql, 002_create_sessions.sql, 003_create_otp_codes.sql, 004_create_hotel_knowledge.sql
+  db/          pool.js, seed.sql, migrations/001_create_users.sql, 002_create_sessions.sql, 003_create_otp_codes.sql, 004_create_hotel_knowledge.sql, 005_create_bookings.sql
   middleware/  checkOrigin.js, errorHandler.js, notFound.js, rateLimits.js, requireAdminHost.js, requireAuth.js, requireRole.js
-  routes/      health.js, auth.js, me.js, webhooks.js, admin/auth.js
-  services/    passwords.js, sessions.js, users.js, ai.js, mistral.js, sms.js
-  validation/  auth.js
+  routes/      health.js, auth.js, me.js, rooms.js, bookings.js, webhooks.js, admin/auth.js
+  services/    passwords.js, sessions.js, users.js, bookings.js, ai.js, mistral.js, sms.js
+  validation/  auth.js, bookings.js
   scripts/     measureBcrypt.js, migrate.js, seed.js, createStaff.js
 frontend/
-  hotel/       index.html, login.html, signup.html, profile.html, css/hotel.css, js/login.js, js/signup.js, js/profile.js
+  hotel/       index.html, book.html, bookings.html, login.html, signup.html, profile.html, css/hotel.css, images/*.jpg, js/*.js
   admin/       login.html, inbox.html, js/login.js, js/inbox.js
-  shared/      base.css, api.js
+  shared/      base.css, api.js, logo.svg, favicon.svg
 tests/
-  loginGrundlag.js, aiGrundlag.js, aiSvar.js, smsGrundlag.js, authRuter.js, chatMedAi.js
+  loginGrundlag.js, aiGrundlag.js, aiSvar.js, smsGrundlag.js, authRuter.js, bookingsRuter.js, chatMedAi.js
 ecosystem.config.js
 deploy/
   nginx/       quietdesk-http.conf, quietdesk-https.conf
@@ -127,6 +128,7 @@ deploy/
 - `002_create_sessions.sql`: tabellen `sessions`. `id` er 32 hex-tegn (128 bit). `user_id` peger på `users` og slettes med brugeren. `expires_at` og `revoked_at`. Indeks på `user_id`
 - `003_create_otp_codes.sql`: tabellen `otp_codes`. Formål og kanal er begrænset til de tilladte værdier. `code_hash` skal være 64 hex-tegn (HMAC-SHA256), så koden ikke kan gemmes i klartekst. Forsøgstæller, `used_at` og indeks på (`user_id`, `purpose`)
 - `004_create_hotel_knowledge.sql`: tabellen `hotel_knowledge` med hotellets godkendte viden. Ét emne pr. række. `topic` er unik og 1-100 tegn. `text` er 1-2000 tegn, fordi hele teksten sendes med til AI'en. `updated_at`
+- `005_create_bookings.sql`: tabellerne `room_types`, `rooms`, `bookings` (`UNIQUE (user_id, idempotency_key)`), `booking_nights` (`UNIQUE (room_id, night)` stopper dobbeltbooking på databaseniveau) og `booking_changes` (historik til statistik)
 - Reglerne er CHECK, UNIQUE og fremmednøgler i databasen, så de gælder, selv hvis valideringen i koden springes over
 - En migration, der er merget til `main`, rettes aldrig. Ændringer laves i en ny fil med næste nummer
 
@@ -191,6 +193,18 @@ deploy/
 - Vigtigste funktioner: `createGuestUser`, `createStaffUser`, `authenticateUser` (bruger dummy-hash ved ukendt e-mail mod timing-angreb og giver samme 401 ved forkert rolle/password), `findUserById` og `updateUserProfile` (nulstiller `phone_verified_at`, hvis telefonnummeret ændres)
 - Fagbegreber i filen: parametriserede forespørgsler (SQL injection), bcrypt-hashing, timing-angreb, adskillelse af lag
 - Afhænger af: `db/pool.js`, `services/passwords.js`, `errors.js`
+
+### backend/services/bookings.js
+- Formål: forretningslogik og al SQL til værelser og bookinger (F10, F11)
+- Vigtigste funktioner: `listAvailableRoomTypes` (ledighed og server-beregnet pris inkl. 150 kr./nat for hund), `createBooking` (én transaktion med `Idempotency-Key`, `FOR UPDATE SKIP LOCKED`, `booking_nights` og log i `booking_changes`), `listUserBookings`, `getUserBooking` (filtrerer på `user_id` mod IDOR), `updateUserBooking` og `cancelUserBooking` (frigiver `booking_nights`)
+- Fagbegreber i filen: transaktioner (`BEGIN`/`COMMIT`/`ROLLBACK`), idempotens, race condition / dobbeltbooking (`UNIQUE (room_id, night)`), IDOR-beskyttelse, prisberegning på serveren
+- Afhænger af: `db/pool.js`, `errors.js`
+
+### backend/validation/bookings.js
+- Formål: server-validering af datoer (`Europe/Copenhagen`, maks 30 nætter), ankomsttid, antal gæster, hund, bemærkning og `Idempotency-Key`. Afviser ukendte felter (fx `total_price`) mod mass assignment
+
+### backend/routes/rooms.js og backend/routes/bookings.js
+- Formål: `GET /api/rooms/availability` (offentlig) samt `POST /api/bookings`, `GET /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id` og `DELETE /api/bookings/:id` (kræver gæstesession)
 
 ### backend/services/ai.js
 - Formål: AI-assistenten, der svarer gæsten først, både i og uden for åbningstid, ud fra hotelviden (F1, F2). Får den gæstens booking med, kan den også svare om bookingen (F3) og foreslå en ændring af ankomsttid, hund og bemærkning (F16). Den eneste fil, resten af systemet skal kalde for AI-svar. Kender ikke udbyderen, men kalder `mistral.js`
@@ -319,8 +333,11 @@ deploy/
 
 ### frontend/
 - `shared/base.css`: fælles grundstil for begge hosts inkl. formularer, knapper, kort, fejl-/succesbeskeder, sidehoved og sidefod. Skarpe kanter og kun systemets skrifttyper
-- `shared/api.js`: fælles `fetch()`-hjælper med `credentials: 'same-origin'`, JSON-håndtering og `showMessage` via `textContent` (XSS-beskyttelse)
-- `hotel/index.html`: hotellets forside. Statisk HTML med værelsestyper, sen ankomst og praktisk information
+- `shared/api.js`: fælles `fetch()`-hjælper med `credentials: 'same-origin'`, JSON-håndtering, ekstra headers (fx `Idempotency-Key`) og `showMessage` via `textContent` (XSS-beskyttelse)
+- `shared/logo.svg` og `shared/favicon.svg`: vektor-logo (`QuietDesk`) og favicon i den nordiske farvepalette
+- `hotel/index.html` (+ `js/index.js`): forside med stemningsbillede (`images/hero-hotel.jpg`), interaktiv hurtig-søgebjælke og live værelseskort med billeder fra `/api/rooms/availability`
+- `hotel/book.html` (+ `js/book.js`): booking-side med live ledighed, klikbare værelseskort, sticky opsummering, "Demo – ingen betaling" og `Idempotency-Key`
+- `hotel/bookings.html` (+ `js/bookings.js`): oversigt over egne bookinger med redigering (`PATCH`) og afbestilling (`DELETE`)
 - `hotel/login.html`, `hotel/signup.html` og `hotel/profile.html` (+ `hotel/js/*.js`): gæstelogin, oprettelse af profil og redigering/logout på egen profil
 - `hotel/css/hotel.css`: udseendet på hotellets sider, oven på `base.css`. Serveres på `/css/hotel.css`
 - `admin/login.html` og `admin/inbox.html` (+ `admin/js/*.js`): personalets login og startside på admin-subdomænet
@@ -329,6 +346,12 @@ deploy/
 | Metode | Sti | Hvad den gør | Kræver login | Fil |
 |---|---|---|---|---|
 | GET | `/api/health` | Svarer `{ status, time, uptime_seconds }` | Nej | `backend/routes/health.js` |
+| GET | `/api/rooms/availability` | Værelsestyper, ledighed og server-beregnet pris for en periode | Nej | `backend/routes/rooms.js` |
+| POST | `/api/bookings` | Opretter booking med `Idempotency-Key` | Gæst | `backend/routes/bookings.js` |
+| GET | `/api/bookings` | Egne bookinger | Gæst | `backend/routes/bookings.js` |
+| GET | `/api/bookings/:id` | Én af egne bookinger (404 ved andres) | Gæst, ejer | `backend/routes/bookings.js` |
+| PATCH | `/api/bookings/:id` | Ændrer ankomsttid, hund og/eller bemærkning | Gæst, ejer | `backend/routes/bookings.js` |
+| DELETE | `/api/bookings/:id` | Afbestiller egen booking og frigiver nætter | Gæst, ejer | `backend/routes/bookings.js` |
 | POST | `/api/auth/signup` | Opretter gæsteprofil og sætter `__Host-guest` | Nej | `backend/routes/auth.js` |
 | POST | `/api/auth/login` | Logger gæst ind og sætter `__Host-guest` | Nej | `backend/routes/auth.js` |
 | POST | `/api/auth/logout` | Tilbagekalder gæstesession og rydder cookie | Gæst | `backend/routes/auth.js` |
