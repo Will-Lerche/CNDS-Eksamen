@@ -33,6 +33,8 @@ Kommandoer til installation, start og test. Hvilke miljøvariabler der kræves (
 - Test SMS-grundlaget: `node tests/smsGrundlag.js` (0 credits, kræver ingen database). Live-test af én rigtig SMS: `node tests/smsGrundlag.js --send +45...`
 - Test login-, profil- og admin-ruterne: `node tests/authRuter.js` (kræver udviklingsdatabasen)
 - Test værelser og bookinger: `node tests/bookingsRuter.js` (kræver udviklingsdatabasen med migration 005 og seed)
+- Test samtaler, worker og admin (0 SMS-credits): `node tests/samtalerOgAdmin.js` (kræver udviklingsdatabasen med migration 006 og `AI_API_KEY`)
+- Start baggrundsworkeren lokalt: `npm run worker`
 - Chat med AI-botten i terminalen (0 SMS-credits): `node tests/chatMedAi.js` (eller `node tests/chatMedAi.js --booking`)
 - Opret en personalebruger: `node backend/scripts/createStaff.js "Navn" "email@quietdesk.live" "PasswordMindst10Tegn"`
 
@@ -129,6 +131,7 @@ deploy/
 - `003_create_otp_codes.sql`: tabellen `otp_codes`. Formål og kanal er begrænset til de tilladte værdier. `code_hash` skal være 64 hex-tegn (HMAC-SHA256), så koden ikke kan gemmes i klartekst. Forsøgstæller, `used_at` og indeks på (`user_id`, `purpose`)
 - `004_create_hotel_knowledge.sql`: tabellen `hotel_knowledge` med hotellets godkendte viden. Ét emne pr. række. `topic` er unik og 1-100 tegn. `text` er 1-2000 tegn, fordi hele teksten sendes med til AI'en. `updated_at`
 - `005_create_bookings.sql`: tabellerne `room_types`, `rooms`, `bookings` (`UNIQUE (user_id, idempotency_key)`), `booking_nights` (`UNIQUE (room_id, night)` stopper dobbeltbooking på databaseniveau) og `booking_changes` (historik til statistik)
+- `006_create_conversations_and_queue.sql`: tabellerne `conversations`, `messages` (`UNIQUE (channel, external_id)` til idempotens på Twilio `MessageSid`), `notifications` (notifikationskø for `worker.js`), `ai_actions` (AI-log og svartider) og `trusted_contacts` (betroede kontaktoplysninger til F17)
 - Reglerne er CHECK, UNIQUE og fremmednøgler i databasen, så de gælder, selv hvis valideringen i koden springes over
 - En migration, der er merget til `main`, rettes aldrig. Ændringer laves i en ny fil med næste nummer
 
@@ -360,6 +363,13 @@ deploy/
 | POST | `/api/admin/auth/login` | Logger personale ind og sætter `__Host-staff` | Nej (admin-host) | `backend/routes/admin/auth.js` |
 | POST | `/api/admin/auth/logout` | Tilbagekalder personalesession og rydder cookie | Personale | `backend/routes/admin/auth.js` |
 | GET | `/api/admin/auth/me` | Returnerer indlogget medarbejderprofil | Personale | `backend/routes/admin/auth.js` |
+| GET | `/api/admin/conversations` | Indbakke med valgfrit statusfilter | Personale | `backend/routes/admin/conversations.js` |
+| GET | `/api/admin/conversations/:id` | Samtale med alle beskeder | Personale | `backend/routes/admin/conversations.js` |
+| POST | `/api/admin/conversations/:id/takeover` | Overtager samtalen fra AI (`status = 'human'`) | Personale | `backend/routes/admin/conversations.js` |
+| POST | `/api/admin/conversations/:id/reply` | Svarer gæsten i samme kanal via notifikationskøen | Personale | `backend/routes/admin/conversations.js` |
+| GET | `/api/admin/stats` | Statistik over bookinger, ændringer, samtaler og AI | Personale | `backend/routes/admin/stats.js` |
+| GET | `/api/admin/ai-log` | Seneste 50 AI-handlinger med udfald og svartider | Personale | `backend/routes/admin/aiLog.js` |
+| GET, PUT | `/api/admin/knowledge` | Læs og opdatér hotellets godkendte viden | Personale | `backend/routes/admin/knowledge.js` |
 | POST | `/webhooks/twilio/sms` | Modtager indgående SMS fra Twilio og svarer med tomt TwiML | Twilio-signatur | `backend/routes/webhooks.js` |
 | POST | `/webhooks/twilio/status` | Modtager leveringsstatus for udgående SMS fra Twilio | Twilio-signatur | `backend/routes/webhooks.js` |
 

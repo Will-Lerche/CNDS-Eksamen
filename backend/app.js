@@ -17,6 +17,10 @@ const meRouter = require('./routes/me');
 const roomsRouter = require('./routes/rooms');
 const bookingsRouter = require('./routes/bookings');
 const adminAuthRouter = require('./routes/admin/auth');
+const adminConversationsRouter = require('./routes/admin/conversations');
+const adminStatsRouter = require('./routes/admin/stats');
+const adminAiLogRouter = require('./routes/admin/aiLog');
+const adminKnowledgeRouter = require('./routes/admin/knowledge');
 const webhooksRouter = require('./routes/webhooks');
 
 const app = express();
@@ -49,6 +53,10 @@ app.use('/api/me', meRouter);
 app.use('/api/rooms', roomsRouter);
 app.use('/api/bookings', bookingsRouter);
 app.use('/api/admin/auth', adminAuthRouter);
+app.use('/api/admin/conversations', adminConversationsRouter);
+app.use('/api/admin/stats', adminStatsRouter);
+app.use('/api/admin/ai-log', adminAiLogRouter);
+app.use('/api/admin/knowledge', adminKnowledgeRouter);
 
 // Webhook-ruter fra Twilio og Mailgun. Ligger uden for /api, så checkOrigin
 // ikke afviser dem (eksterne tjenester sender ikke Origin-header, men i stedet

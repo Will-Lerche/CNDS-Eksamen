@@ -8,6 +8,8 @@ const express = require('express');
 const { config } = require('../config');
 const { AppError } = require('../errors');
 const { verifyWebhookSignature } = require('../services/sms');
+const { recordInboundMessage } = require('../services/conversations');
+const { updateDeliveryStatusByProviderId } = require('../services/notifications');
 
 const router = express.Router();
 
@@ -39,46 +41,55 @@ function requireTwilioSignature(req, res, next) {
 }
 
 // POST /webhooks/twilio/sms – modtager en indgående SMS fra en gæst via Twilio.
-// Svarer straks med 200 OK og et tomt TwiML-dokument, så Twilio ved, at beskeden
-// er modtaget. Selve AI-svaret sendes asynkront af workeren (når køen er bygget).
-router.post('/twilio/sms', requireTwilioSignature, (req, res, next) => {
-  const messageSid = req.body && req.body.MessageSid;
-  const from = req.body && req.body.From;
-  const body = req.body && req.body.Body;
+// Gemmer beskeden idempotent i databasen og svarer straks med 200 OK og tomt TwiML.
+// Selve AI-svaret og afsendelsen sker asynkront i worker.js.
+router.post('/twilio/sms', requireTwilioSignature, async (req, res, next) => {
+  try {
+    const messageSid = req.body && req.body.MessageSid;
+    const from = req.body && req.body.From;
+    const body = req.body && req.body.Body;
 
-  if (!messageSid || !from || typeof body !== 'string') {
-    return next(new AppError(400, 'Manglende felter i Twilio SMS-webhook'));
+    if (!messageSid || !from || typeof body !== 'string') {
+      throw new AppError(400, 'Manglende felter i Twilio SMS-webhook');
+    }
+
+    const trimmedBody = body.trim();
+    if (trimmedBody.length > 0) {
+      await recordInboundMessage({
+        channel: 'sms',
+        contact: from.trim(),
+        text: trimmedBody,
+        externalId: messageSid.trim(),
+      });
+    }
+
+    // Vi logger kun det tekniske MessageSid – aldrig afsendernummer eller beskedtekst.
+    console.log(`[Twilio webhook] Modtog SMS (${messageSid})`);
+
+    res.type('text/xml').status(200).send('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
+  } catch (err) {
+    next(err);
   }
-
-  // Vi logger kun det tekniske MessageSid – aldrig afsendernummer eller beskedtekst,
-  // så der ikke havner persondata i serverens logs.
-  console.log(`[Twilio webhook] Modtog SMS (${messageSid})`);
-
-  // TODO (når tabellerne conversations, messages og notifications er oprettet):
-  // Gem beskeden med unik nøgle (channel, external_id = messageSid) for idempotens,
-  // og læg opgaven i køen til workeren, så AI'en svarer asynkront.
-
-  // Et tomt TwiML-svar fortæller Twilio, at vi har modtaget SMS'en og selv sender
-  // svaret senere via Twilios REST-API.
-  res.type('text/xml').status(200).send('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
 });
 
 // POST /webhooks/twilio/status – modtager leveringsstatus (sent, delivered, failed)
-// for udgående SMS'er fra Twilio.
-router.post('/twilio/status', requireTwilioSignature, (req, res, next) => {
-  const messageSid = req.body && req.body.MessageSid;
-  const messageStatus = req.body && req.body.MessageStatus;
+// for udgående SMS'er fra Twilio og opdaterer databasen.
+router.post('/twilio/status', requireTwilioSignature, async (req, res, next) => {
+  try {
+    const messageSid = req.body && req.body.MessageSid;
+    const messageStatus = req.body && req.body.MessageStatus;
 
-  if (!messageSid || !messageStatus) {
-    return next(new AppError(400, 'Manglende felter i Twilio status-webhook'));
+    if (!messageSid || !messageStatus) {
+      throw new AppError(400, 'Manglende felter i Twilio status-webhook');
+    }
+
+    await updateDeliveryStatusByProviderId(messageSid.trim(), messageStatus.trim());
+    console.log(`[Twilio status] ${messageSid}: ${messageStatus}`);
+
+    res.status(204).end();
+  } catch (err) {
+    next(err);
   }
-
-  console.log(`[Twilio status] ${messageSid}: ${messageStatus}`);
-
-  // TODO (når tabellerne notifications og messages er oprettet):
-  // Opdater leveringsstatus for den tilsvarende besked ud fra messageSid.
-
-  res.status(204).end();
 });
 
 module.exports = router;

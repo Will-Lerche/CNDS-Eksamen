@@ -12,5 +12,13 @@ module.exports = {
         NODE_ENV: 'production',
       },
     },
+    {
+      // Kører altid som én proces, så samme besked i køen ikke sendes to gange.
+      name: 'cnds-worker',
+      script: 'backend/worker.js',
+      env: {
+        NODE_ENV: 'production',
+      },
+    },
   ],
 };
