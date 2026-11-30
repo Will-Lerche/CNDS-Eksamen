@@ -45,6 +45,7 @@ async function fetchBookingForChange(clientOrPool, bookingId) {
        rt.name AS room_type_name,
        rt.price_per_night,
        rt.dogs_allowed,
+       u.email AS user_email,
        u.phone AS user_phone,
        u.phone_verified_at AS user_phone_verified_at,
        u.sms_opt_in AS user_sms_opt_in
@@ -248,24 +249,39 @@ function formatChangedFieldsDanish(before, after) {
   return `${parts.slice(0, -1).join(', ')} og ${parts[parts.length - 1]}`;
 }
 
-    // Send bekræftelses-SMS gennem køen, så den rigtige gæst altid opdager ændringen (F12).
-    if (booking.user_sms_opt_in && booking.user_phone && booking.user_phone_verified_at) {
-      const changeSummary = formatChangedFieldsDanish(
+    // Send bekræftelse gennem køen (e-mail + evt. SMS), så den rigtige gæst altid opdager ændringen (F12).
+    const changeSummary = formatChangedFieldsDanish(
+      {
+        arrival_time: booking.arrival_time,
+        dog: booking.dog,
+        note: booking.note,
+        total_price: booking.total_price,
+      },
+      after
+    );
+    const confirmBody = `Din booking hos QuietDesk Hotel er nu opdateret: ${changeSummary}.`;
+
+    if (booking.user_email) {
+      await enqueueNotification(
         {
-          arrival_time: booking.arrival_time,
-          dog: booking.dog,
-          note: booking.note,
-          total_price: booking.total_price,
+          bookingId: booking.id,
+          channel: 'email',
+          recipient: booking.user_email,
+          template: 'booking_changed',
+          body: confirmBody,
         },
-        after
+        client
       );
+    }
+
+    if (booking.user_sms_opt_in && booking.user_phone && booking.user_phone_verified_at) {
       await enqueueNotification(
         {
           bookingId: booking.id,
           channel: 'sms',
           recipient: booking.user_phone,
           template: 'booking_changed',
-          body: `Din booking hos QuietDesk Hotel er nu opdateret: ${changeSummary}.`,
+          body: confirmBody,
         },
         client
       );

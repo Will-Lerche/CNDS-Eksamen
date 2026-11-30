@@ -169,9 +169,130 @@ async function verifyPhoneOtp(userId, rawCode) {
   }
 }
 
+// Udsteder en 6-cifret engangskode til e-mailbekræftelse ('verify_email'),
+// ugyldiggør tidligere ubrugte koder til samme bruger og formål, og lægger e-mailen
+// i notifikationskøen til workeren. Koden logges aldrig.
+async function issueEmailVerificationOtp(userId) {
+  const userRes = await pool.query(
+    'SELECT id, email, email_verified_at FROM users WHERE id = $1',
+    [userId]
+  );
+  const user = userRes.rows[0];
+  if (!user) {
+    throw new AppError(404, 'Brugeren findes ikke');
+  }
+
+  const code = generateOneTimeCode();
+  const codeHash = hashOtpCode(code);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      `UPDATE otp_codes
+       SET used_at = now()
+       WHERE user_id = $1 AND purpose = 'verify_email' AND used_at IS NULL`,
+      [userId]
+    );
+
+    await client.query(
+      `INSERT INTO otp_codes (user_id, purpose, channel, code_hash, expires_at)
+       VALUES ($1, 'verify_email', 'email', $2, now() + make_interval(mins => $3))`,
+      [userId, codeHash, OTP_LIFETIME_MINUTES]
+    );
+
+    await enqueueNotification(
+      {
+        channel: 'email',
+        recipient: user.email,
+        template: 'otp_verify_email',
+        body: `Hej!\n\nDin 6-cifrede bekræftelseskode til QuietDesk Hotel er: ${code}\n\nKoden udløber om ${OTP_LIFETIME_MINUTES} minutter.\n\nVenlig hilsen\nQuietDesk Hotel`,
+      },
+      client
+    );
+
+    await client.query('COMMIT');
+    return { expires_in_minutes: OTP_LIFETIME_MINUTES };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Verificerer en 6-cifret kode til e-mailbekræftelse ('verify_email').
+// Højst 5 forkerte forsøg pr. kode, udløb efter 10 min, og koden kan kun bruges én gang (nonce).
+async function verifyEmailOtp(userId, rawCode) {
+  if (typeof rawCode !== 'string' || !/^[0-9]{6}$/.test(rawCode.trim())) {
+    throw new AppError(400, 'Koden skal være præcis 6 cifre');
+  }
+  const candidateHash = hashOtpCode(rawCode.trim());
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const otpRes = await client.query(
+      `SELECT id, code_hash, attempts
+       FROM otp_codes
+       WHERE user_id = $1
+         AND purpose = 'verify_email'
+         AND used_at IS NULL
+         AND expires_at > now()
+       ORDER BY created_at DESC
+       FOR UPDATE
+       LIMIT 1`,
+      [userId]
+    );
+
+    const record = otpRes.rows[0];
+    if (!record) {
+      throw new AppError(400, 'Ingen gyldig kode fundet. Bed om en ny kode');
+    }
+
+    if (record.attempts >= MAX_OTP_ATTEMPTS) {
+      throw new AppError(400, 'For mange forkerte forsøg. Bed om en ny kode');
+    }
+
+    if (!hashesMatch(candidateHash, record.code_hash)) {
+      const nextAttempts = record.attempts + 1;
+      await client.query(
+        `UPDATE otp_codes
+         SET attempts = $1,
+             used_at = CASE WHEN $1 >= $2 THEN now() ELSE used_at END
+         WHERE id = $3`,
+        [nextAttempts, MAX_OTP_ATTEMPTS, record.id]
+      );
+      await client.query('COMMIT');
+      throw new AppError(400, 'Forkert kode. Prøv igen');
+    }
+
+    await client.query('UPDATE otp_codes SET used_at = now() WHERE id = $1', [record.id]);
+    const userRes = await client.query(
+      `UPDATE users
+       SET email_verified_at = now()
+       WHERE id = $1
+       RETURNING id, role, name, email, phone, email_verified_at, phone_verified_at, sms_opt_in, created_at`,
+      [userId]
+    );
+
+    await client.query('COMMIT');
+    return userRes.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   generateOneTimeCode,
   hashOtpCode,
   issuePhoneVerificationOtp,
   verifyPhoneOtp,
+  issueEmailVerificationOtp,
+  verifyEmailOtp,
 };

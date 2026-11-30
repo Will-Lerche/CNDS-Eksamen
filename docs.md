@@ -377,9 +377,11 @@ deploy/
 | POST | `/api/auth/login` | Logger gæst ind og sætter `__Host-guest` | Nej | `backend/routes/auth.js` |
 | POST | `/api/auth/logout` | Tilbagekalder gæstesession og rydder cookie | Gæst | `backend/routes/auth.js` |
 | POST | `/api/auth/send-phone-code` | Sender 6-cifret SMS-engangskode via notifikationskøen (3 pr. 15 min) | Gæst | `backend/routes/auth.js` |
-| POST | `/api/auth/verify` | Verificerer 6-cifret kode med `timingSafeEqual` og sætter `phone_verified_at` | Gæst | `backend/routes/auth.js` |
+| POST | `/api/auth/send-email-code` | Sender 6-cifret e-mail-engangskode via notifikationskøen (3 pr. 15 min) | Gæst | `backend/routes/auth.js` |
+| POST | `/api/auth/verify` | Verificerer 6-cifret kode med `timingSafeEqual` for telefon (`sms`) eller `email` | Gæst | `backend/routes/auth.js` |
 | POST | `/api/booking-changes/preview` | Viser før/efter for ventende ændring ud fra 128-bit token i body | Nej (token) | `backend/routes/bookingChanges.js` |
 | POST | `/api/booking-changes/confirm` | Udfører ventende ændring i én transaktion og markerer token som brugt | Nej (token) | `backend/routes/bookingChanges.js` |
+| POST | `/api/chat` | Instant Live Desk web-chat med AI (valgfri gæstesession til booking og ændringslinks, 25 pr. 15 min) | Valgfri (gæst) | `backend/routes/chat.js` |
 | GET | `/api/me` | Returnerer egen gæsteprofil | Gæst | `backend/routes/me.js` |
 | PATCH | `/api/me` | Opdaterer navn, telefon og SMS-valg | Gæst | `backend/routes/me.js` |
 | POST | `/api/admin/auth/login` | Logger personale ind og sætter `__Host-staff` | Nej (admin-host) | `backend/routes/admin/auth.js` |

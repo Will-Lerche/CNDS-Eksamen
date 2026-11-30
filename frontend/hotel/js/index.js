@@ -142,74 +142,80 @@ async function updateNavForLoggedInGuest() {
   }
 }
 
-const EXPERIENCE_DATA = {
-  neighborhood: {
-    title: 'Lige ved byen – og alligevel helt stille',
-    text: 'Træd ud ad hoveddøren til kaffebarer, små bagerier og Vesterbros livlige gader, eller gå ti minutter til Hovedbanegården og Kødbyen. Når du vender tilbage, lukker gården byens lyd ude.',
-    points: [
-      'Gåafstand til Hovedbanegården, Tivoli og Kødbyen',
-      'Stille beliggenhed vendt mod en grøn baggård',
-      'Let adgang fra både tog og lufthavn',
-    ],
+const DAYCYCLE_MOODS = [
+  {
+    clock: '07:30',
+    title: 'Morgenlys over gården',
+    sub: 'Friskbrygget filterkaffe i lobbyen, stille gader og lyst egetræ i morgensolen.',
+    orbX: 76,
+    orbY: 112,
   },
-  courtyard: {
-    title: 'Et pusterum i den grønne baggård',
-    text: 'Mellem de gamle københavnske murstensfacader gemmer sig en rolig gårdhave med bænke i varmt træ og dæmpet aftenbelysning – perfekt til en kop kaffe om morgenen eller et stille øjeblik efter en lang dag.',
-    points: [
-      'Ugenert gårdhave kun for hotellets gæster',
-      'Varm aftenbelysning og rolige omgivelser',
-      'Kort vej til grønne områder i nærheden',
-    ],
+  {
+    clock: '12:00',
+    title: 'Byen lige udenfor',
+    sub: 'Ti minutters gang til Hovedbanegården, kaffebarer og Vesterbros små butikker.',
+    orbX: 210,
+    orbY: 42,
   },
-  atmosphere: {
-    title: 'Naturlige materialer og god nattesøvn',
-    text: 'Alle 24 værelser er indrettet med fokus på ro for øjet: lyst egetræ, tungt hør, behagelig belysning og mørklægningsgardiner, så du sover uforstyrret uanset hvornår du ankommer.',
-    points: [
-      'Danske kvalitetssenge og blødt linned',
-      'Varme messinglamper og naturlig akustik',
-      'Indrettet til både korte arbejdsrejser og weekendophold',
-    ],
+  {
+    clock: '16:30',
+    title: 'Gylden eftermiddag i gårdhaven',
+    sub: 'Et roligt pusterum mellem murstensfacaderne med varme nuancer og et glas i lobbybaren.',
+    orbX: 332,
+    orbY: 96,
   },
-};
+  {
+    clock: '21:00',
+    title: 'Aftenro og cedertræssauna',
+    sub: 'Vinduerne tænder mod gården, byens lyd dæmpes, og skumringen sænker sig over tagene.',
+    orbX: 344,
+    orbY: 64,
+  },
+  {
+    clock: '23:30',
+    title: 'Sen ankomst uden stress',
+    sub: 'Byen sover – nøgleboksen lyser ved indgangen, og du får altid svar med det samme.',
+    orbX: 356,
+    orbY: 50,
+  },
+];
 
-function initExperienceTabs() {
-  const tabs = document.querySelectorAll('.exp-tab');
-  const panel = document.getElementById('experience-panel');
-  const titleEl = document.getElementById('exp-title');
-  const textEl = document.getElementById('exp-text');
-  const pointsEl = document.getElementById('exp-points');
+function initDayCycle() {
+  const section = document.getElementById('daycycle-section');
+  const slider = document.getElementById('dc-slider');
+  const clockEl = document.getElementById('dc-clock');
+  const titleEl = document.getElementById('dc-title');
+  const subEl = document.getElementById('dc-sub');
+  const orbEl = document.getElementById('dc-orb');
+  const stopBtns = document.querySelectorAll('.dc-stop');
 
-  for (const tab of tabs) {
-    tab.addEventListener('click', () => {
-      const key = tab.dataset.exp;
-      const item = EXPERIENCE_DATA[key];
-      if (!item) return;
+  if (!section || !slider) return;
 
-      for (const other of tabs) {
-        other.classList.remove('is-active');
-        other.setAttribute('aria-selected', 'false');
-      }
-      tab.classList.add('is-active');
-      tab.setAttribute('aria-selected', 'true');
+  function applyStep(stepIndex) {
+    const idx = Math.max(0, Math.min(DAYCYCLE_MOODS.length - 1, Number(stepIndex)));
+    const mood = DAYCYCLE_MOODS[idx];
 
-      titleEl.textContent = item.title;
-      textEl.textContent = item.text;
-      pointsEl.textContent = '';
-      for (const point of item.points) {
-        const li = document.createElement('li');
-        li.textContent = point;
-        pointsEl.appendChild(li);
-      }
+    section.dataset.mood = String(idx);
+    slider.value = String(idx);
+    clockEl.textContent = mood.clock;
+    titleEl.textContent = mood.title;
+    subEl.textContent = mood.sub;
+    orbEl.setAttribute('cx', String(mood.orbX));
+    orbEl.setAttribute('cy', String(mood.orbY));
 
-      // Genstart den bløde fade-animation ved tab-skift.
-      panel.style.animation = 'none';
-      void panel.offsetWidth;
-      panel.style.animation = '';
-    });
+    for (const btn of stopBtns) {
+      btn.classList.toggle('is-active', Number(btn.dataset.step) === idx);
+    }
   }
+
+  slider.addEventListener('input', () => applyStep(slider.value));
+  for (const btn of stopBtns) {
+    btn.addEventListener('click', () => applyStep(btn.dataset.step));
+  }
+  applyStep(0);
 }
 
 initQuickSearch();
-initExperienceTabs();
+initDayCycle();
 loadRooms();
 updateNavForLoggedInGuest();
