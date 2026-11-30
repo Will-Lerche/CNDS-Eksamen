@@ -45,6 +45,7 @@ Status på arbejdet. Reglerne for filen står i `AGENTS.md`.
 - [x] Nginx: server blocks for domænet og `admin`, og HTTP omdirigeres til HTTPS
 - [x] Certifikat fra Let's Encrypt for domænet, `www` og `admin`
 - [ ] Sikkerhedsheaders i Nginx (HSTS, Content-Security-Policy, nosniff, Referrer-Policy)
+- [ ] Nginx mod DoS: `limit_req` pr. IP og korte `client_header_timeout` og `client_body_timeout` (slowloris)
 - [x] Firewall: ufw på app-Dropletten åbner kun 22, 80 og 443. Node lytter kun på `127.0.0.1`
 - [ ] Tilføj miljøvariablerne fra afsnit 6 i `specs.md` til `.env.example` (kun navne)
 
@@ -88,6 +89,7 @@ Login, engangskoder og AI-svar er tilføjet. Resten tilføjes, når `specs.md` e
 - [ ] Gem HMAC-SHA256 af koden med formål, kanal, udløb og forsøgstæller, og ugyldiggør ældre koder til samme formål
 - [ ] Verificér med `crypto.timingSafeEqual`, højst 5 forsøg, og markér koden som brugt
 - [ ] Send koden gennem notifikationskøen som SMS eller e-mail (kræver køen fra notifikationer)
+- [ ] Rate limiting på engangskoder pr. modtager (telefonnummer eller e-mailadresse), ikke kun pr. bruger
 - [ ] `POST /api/auth/verify` til bekræftelse af e-mail og telefon
 - [ ] Ny migration: formålet `verify_trusted_contact` i stedet for `booking_access` i `otp_codes`
 - [ ] Test: forkert kode, udløbet kode, genbrugt kode, for mange forsøg og kode til et andet formål
@@ -105,6 +107,8 @@ Login, engangskoder og AI-svar er tilføjet. Resten tilføjes, når `specs.md` e
 - [x] Databasetabel `ai_actions`, og log hver AI-handling med udfald og svartider
 - [x] Systemprompt og tjek af AI'ens svar: bookingoplysninger til en genkendt afsender og udfaldet `propose_change` med kun ankomsttid, hund og bemærkning (F3, F16)
 - [x] Kobl AI'en på workeren: hent samtalen, hotelviden og gæstens booking, når afsenderen er en bekræftet kontaktoplysning (F3), og send svaret i samme kanal (kræver køen, samtaler og webhooks)
+- [ ] Grænse på indgående beskeder pr. afsender (10 pr. time). Over grænsen kaldes AI'en ikke, og samtalen gives videre til personalet (denial of wallet)
+- [ ] Test: samme Twilio-webhook sendt to gange giver kun ét svar, og en besked med `<script>` vises som tekst i admin
 
 ### Ændringer via samtale og betroede kontaktoplysninger (F16, F17)
 Detaljerne står i afsnit 6 i `specs.md` under "Identitet og ændringer i SMS- og e-mail-samtaler".

@@ -234,6 +234,7 @@ Login bygges af gruppen selv med teknikkerne fra Øvelsestime 3, 10 og 11 og 11.
 | Angreb | Modtræk |
 |---|---|
 | Cookien stjæles med et injiceret script (XSS) | `HttpOnly`. Tekst fra brugere indsættes med `textContent`, aldrig `innerHTML`. Content-Security-Policy i Nginx |
+| En gæst skriver et script i sin SMS eller e-mail, som kører hos personalet, når beskeden vises i admin (stored XSS) | Beskeder, AI-svar og hotelviden vises i admin med `textContent`, så et script står som tekst. CSP med `script-src 'self'` stopper inline-scripts. `HttpOnly` på `__Host-staff` |
 | Cookien aflyttes på netværket | Kun HTTPS. `Secure`. HSTS-header i Nginx |
 | Et fremmed site får browseren til at sende requests (CSRF) | `SameSite`. Ændringer kun via POST, PATCH og DELETE med JSON-body. Middleware afviser requests, hvis `Origin`-headeren ikke er vores egen host |
 | Tokenet ændres, fx rollen (som admin-cookien i Øvelsestime 11) | JWT'en er signeret. En ændring giver ugyldig signatur og `401` |
@@ -274,9 +275,19 @@ Login bygges af gruppen selv med teknikkerne fra Øvelsestime 3, 10 og 11 og 11.
 | `POST /api/auth/signup` | 5 pr. time pr. IP |
 | Udsendelse af engangskoder | 3 pr. 15 minutter pr. bruger |
 | `POST /api/auth/verify` og `/api/admin/auth/verify` | 5 forsøg pr. kode (i databasen) |
+| Udsendelse af engangskoder pr. modtager | 3 pr. 15 minutter pr. telefonnummer eller e-mailadresse |
+| Indgående SMS og e-mail, der udløser et AI-kald | 10 pr. time pr. afsender |
 | Resten af API'et | Global grænse, fx 100 pr. minut pr. IP |
 
 Express skal have `trust proxy` sat til Nginx på `127.0.0.1` (`loopback`). Ellers ser alle requests ud til at komme fra `127.0.0.1`, og grænsen rammer alle brugere på én gang. Tællerne gemmes i PostgreSQL med en lille store til `express-rate-limit`, så de deles mellem de to instanser. Talte hver instans i sin egen hukommelse, fik en angriber dobbelt så mange forsøg.
+
+**Denial of service** (1., 10. og 11. Lektion)
+Et DoS-angreb forhindrer andre i at bruge en tjeneste ved at overbelaste den. Hos os kan det ramme tre ressourcer:
+- **CPU:** hvert loginforsøg koster en bcrypt-beregning. Rate limiting ligger som middleware før login-ruten, så afviste forsøg aldrig når bcrypt. Grænsen på 72 bytes for passwords og 10 kB for body begrænser arbejdet pr. request
+- **Forbindelser:** en angriber kan holde mange forbindelser åbne ved at sende requesten meget langsomt (slowloris). Nginx lukker dem med korte `client_header_timeout` og `client_body_timeout` og begrænser requests pr. IP med `limit_req`, før de når Node
+- **Penge og kvoter (denial of wallet):** hver indgående besked udløser et AI-kald, og hver engangskode og hvert svar er en SMS, som Twilio tager betaling for. Beskeder over grænsen pr. afsender gemmes, men AI'en kaldes ikke, og samtalen gives videre til personalet. Engangskoder begrænses også pr. modtager, så en angriber ikke kan sende mange SMS'er til samme nummer fra flere IP'er eller profiler
+
+Store distribuerede angreb (DDoS fra et botnet) kan appen ikke selv stoppe. Det kræver beskyttelse hos udbyderen (DigitalOcean).
 
 **Personale**
 - Personalebrugere oprettes med et script på serveren. Der er ingen offentlig oprettelse af personale
@@ -317,7 +328,7 @@ Validering i browseren er kun for brugervenlighedens skyld. Alle regler håndhæ
 - Database-Dropletten: PostgreSQL lytter kun på den private IP. ufw åbner kun for SSH og for port 5432 fra app-Dropletten. `pg_hba.conf` tillader kun app-Droplettens private IP med `scram-sha-256`
 - Appen bruger en databasebruger med kun de rettigheder, den har brug for, ikke superbrugeren `postgres`
 - Backup med `pg_dump` før større ændringer
-- Webhooks: Twilios signatur (`X-Twilio-Signature`) og Mailguns signatur (HMAC af timestamp og token) tjekkes. Signaturen beregnes ud fra den offentlige URL, ikke den interne bag Nginx. Mailgun-webhooks med et gammelt timestamp eller et token, der allerede står i `webhook_nonces`, afvises (genafspilning)
+- Webhooks: Twilios signatur (`X-Twilio-Signature`) og Mailguns signatur (HMAC af timestamp og token) tjekkes. Signaturen beregnes ud fra den offentlige URL, ikke den interne bag Nginx. Mailgun-webhooks med et gammelt timestamp eller et token, der allerede står i `webhook_nonces`, afvises (genafspilning). Twilios signatur har intet timestamp, så en opfanget Twilio-webhook kan sendes igen. Den unikke regel på (channel, external_id) i `messages` sørger for, at samme `MessageSid` kun gemmes og besvares én gang (playback attack og nonce, 11. Lektion)
 - Hemmeligheder ligger kun i `.env` på serveren. API-nøgler sendes aldrig til browseren
 - Følsomme felter (fx dørkoder) krypteres med AES-256-GCM med en nøgle fra `.env` (Bør)
 - AI'en får kun hotelviden og bookingdata for en afsender, der er genkendt som en bekræftet kontaktoplysning. AI'en kan kun foreslå ændringer af ankomsttid, hund og bemærkning. Serveren validerer forslaget, og ændringen udføres først, når gæsten har bekræftet den via linket (F16)
