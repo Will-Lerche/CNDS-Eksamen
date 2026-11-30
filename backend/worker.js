@@ -27,6 +27,9 @@ const POLL_INTERVAL_MS = 400;
 
 // Vælger et pænt dansk emnefelt ud fra notifikationens template.
 function getEmailSubject(template) {
+  if (template === 'otp_verify_email') {
+    return 'Bekræft din e-mailadresse – QuietDesk Hotel';
+  }
   if (template === 'staff_handover_alert') {
     return 'Ny overdraget gæstesamtale – QuietDesk Admin';
   }

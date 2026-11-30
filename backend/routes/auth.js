@@ -6,7 +6,12 @@ const express = require('express');
 const { validateSignup, validateLogin } = require('../validation/auth');
 const { createGuestUser, authenticateUser } = require('../services/users');
 const { createSession, revokeSession } = require('../services/sessions');
-const { issuePhoneVerificationOtp, verifyPhoneOtp } = require('../services/otp');
+const {
+  issuePhoneVerificationOtp,
+  verifyPhoneOtp,
+  issueEmailVerificationOtp,
+  verifyEmailOtp,
+} = require('../services/otp');
 const { setSessionCookie, clearSessionCookie } = require('../cookies');
 const requireAuth = require('../middleware/requireAuth');
 const { loginLimiter, signupLimiter, otpSendLimiter } = require('../middleware/rateLimits');
@@ -68,11 +73,27 @@ router.post('/send-phone-code', requireAuth('guest'), otpSendLimiter, async (req
   }
 });
 
-// POST /api/auth/verify – bekræfter gæstens telefonnummer med den 6-cifrede kode (F8).
+// POST /api/auth/send-email-code – sender en 6-cifret engangskode på e-mail til
+// gæstens e-mailadresse gennem notifikationskøen (F8).
+router.post('/send-email-code', requireAuth('guest'), otpSendLimiter, async (req, res, next) => {
+  try {
+    const info = await issueEmailVerificationOtp(req.user.id);
+    res.status(200).json({ sent: true, ...info });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/verify – bekræfter gæstens telefonnummer (standard) eller e-mailadresse
+// med den 6-cifrede engangskode (F8).
 router.post('/verify', requireAuth('guest'), async (req, res, next) => {
   try {
     const code = req.body && req.body.code;
-    const user = await verifyPhoneOtp(req.user.id, code);
+    const channel = (req.body && req.body.channel) || 'sms';
+    const user =
+      channel === 'email'
+        ? await verifyEmailOtp(req.user.id, code)
+        : await verifyPhoneOtp(req.user.id, code);
     res.status(200).json({ user });
   } catch (err) {
     next(err);

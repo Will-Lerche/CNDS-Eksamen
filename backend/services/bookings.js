@@ -11,15 +11,25 @@ const { isEncryptionConfigured, encryptText, generateDoorCode } = require('./cry
 // Tillæg for hund pr. nat i DKK (matcher hotelviden i seed.sql).
 const DOG_FEE_PER_NIGHT = 150;
 
-// Lægger en bekræftelses-SMS i notifikationskøen, hvis gæsten har slået SMS til
-// og har bekræftet sit telefonnummer (F12). Sker i samme transaktion som bookingen.
+// Lægger bookingbekræftelse i notifikationskøen på e-mail (altid) og som SMS,
+// hvis gæsten har slået SMS til og har bekræftet sit telefonnummer (F12).
+// Sker i samme transaktion som bookingen, så bookingen aldrig fejler pga. mail/SMS.
 async function maybeEnqueueBookingSms(client, userId, bookingId, template, text) {
   const userRes = await client.query(
-    'SELECT phone, phone_verified_at, sms_opt_in FROM users WHERE id = $1',
+    'SELECT email, phone, phone_verified_at, sms_opt_in FROM users WHERE id = $1',
     [userId]
   );
   const user = userRes.rows[0];
-  if (user && user.sms_opt_in && user.phone && user.phone_verified_at) {
+  if (!user) return;
+
+  if (user.email) {
+    await enqueueNotification(
+      { bookingId, channel: 'email', recipient: user.email, template, body: text },
+      client
+    );
+  }
+
+  if (user.sms_opt_in && user.phone && user.phone_verified_at) {
     await enqueueNotification(
       { bookingId, channel: 'sms', recipient: user.phone, template, body: text },
       client

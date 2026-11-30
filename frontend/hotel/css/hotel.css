@@ -278,68 +278,390 @@
   color: var(--color-text-muted);
 }
 
-/* ---------- Interaktiv oplevelsessektion ---------- */
+/* ---------- Interaktiv "24 timer på QuietDesk"-døgnscene ---------- */
 
-.experience-section {
+.daycycle-section {
   padding: var(--space-5) 0;
-  background: linear-gradient(180deg, var(--color-surface) 0%, #f2ece2 100%);
   border-top: 1px solid var(--color-border);
+  transition: background 0.6s ease, color 0.5s ease;
 }
 
-.experience-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-bottom: var(--space-3);
-}
-
-.exp-tab {
-  padding: 0.65rem 1.25rem;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
+/* 5 atmosfæriske døgn-stemninger (morgen -> middag -> eftermiddag -> skumring -> nat) */
+.daycycle-section[data-mood="0"] {
+  background: linear-gradient(135deg, #f9f3e7 0%, #f1e4cf 100%);
   color: var(--color-text);
-  font: inherit;
-  font-size: 0.95rem;
-  font-weight: 500;
+}
+
+.daycycle-section[data-mood="1"] {
+  background: linear-gradient(135deg, #eef4f1 0%, #dfebe5 100%);
+  color: var(--color-text);
+}
+
+.daycycle-section[data-mood="2"] {
+  background: linear-gradient(135deg, #f3e0c9 0%, #dfc09d 100%);
+  color: #231e18;
+}
+
+.daycycle-section[data-mood="3"] {
+  background: linear-gradient(135deg, #274a3e 0%, #1d3930 100%);
+  color: #eef3f0;
+}
+
+.daycycle-section[data-mood="4"] {
+  background: linear-gradient(135deg, #162f27 0%, #10241e 100%);
+  color: #eef3f0;
+}
+
+.daycycle-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.daycycle-clock {
+  font-family: var(--font-serif);
+  font-size: clamp(2.8rem, 6vw, 4.2rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.5rem;
+}
+
+.daycycle-title {
+  font-size: clamp(1.45rem, 2.5vw, 1.9rem);
+  margin-bottom: 0.6rem;
+}
+
+.daycycle-sub {
+  font-size: 1.02rem;
+  opacity: 0.85;
+  max-width: 28rem;
+  min-height: 3.2rem;
+}
+
+.daycycle-section[data-mood="3"] .daycycle-eyebrow,
+.daycycle-section[data-mood="4"] .daycycle-eyebrow {
+  color: var(--color-sand);
+}
+
+.daycycle-controls {
+  margin-top: var(--space-3);
+}
+
+.daycycle-slider {
+  width: 100%;
+  accent-color: var(--color-accent);
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  height: 6px;
 }
 
-.exp-tab:hover {
-  border-color: var(--color-accent);
-  transform: translateY(-1px);
+.daycycle-section[data-mood="3"] .daycycle-slider,
+.daycycle-section[data-mood="4"] .daycycle-slider {
+  accent-color: var(--color-sand);
 }
 
-.exp-tab.is-active {
+.daycycle-stops {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.dc-stop {
+  padding: 0.35rem 0.65rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  opacity: 0.65;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.dc-stop:hover,
+.dc-stop.is-active {
+  opacity: 1;
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: #ffffff;
 }
 
-.experience-panel {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: var(--space-4);
+.daycycle-section[data-mood="3"] .dc-stop.is-active,
+.daycycle-section[data-mood="4"] .dc-stop.is-active {
+  background: var(--color-sand);
+  border-color: var(--color-sand);
+  color: #162f27;
+}
+
+.daycycle-stage {
+  border: 1px solid rgba(31, 42, 38, 0.14);
+  background: rgba(255, 255, 255, 0.22);
+  padding: var(--space-2);
+}
+
+.daycycle-svg {
+  width: 100%;
+  height: auto;
+}
+
+.dc-orb {
+  fill: #e3b267;
+  transition: cx 0.6s ease, cy 0.6s ease, fill 0.6s ease;
+}
+
+.daycycle-section[data-mood="3"] .dc-orb,
+.daycycle-section[data-mood="4"] .dc-orb {
+  fill: #f4e8cd;
+}
+
+.dc-stars {
+  fill: #f4e8cd;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.daycycle-section[data-mood="3"] .dc-stars {
+  opacity: 0.55;
+}
+
+.daycycle-section[data-mood="4"] .dc-stars {
+  opacity: 0.95;
+}
+
+.dc-roof,
+.dc-building {
+  fill: #1f4d3f;
+  stroke: rgba(255, 255, 255, 0.25);
+  stroke-width: 1.5;
+  transition: fill 0.6s ease;
+}
+
+.daycycle-section[data-mood="4"] .dc-roof,
+.daycycle-section[data-mood="4"] .dc-building {
+  fill: #102a22;
+}
+
+.dc-win {
+  fill: #cfe0d7;
+  transition: fill 0.5s ease;
+}
+
+.daycycle-section[data-mood="2"] .dc-win-1,
+.daycycle-section[data-mood="2"] .dc-win-5 {
+  fill: #f2cf8b;
+}
+
+.daycycle-section[data-mood="3"] .dc-win-1,
+.daycycle-section[data-mood="3"] .dc-win-2,
+.daycycle-section[data-mood="3"] .dc-win-4,
+.daycycle-section[data-mood="3"] .dc-win-5 {
+  fill: #f5cd7e;
+}
+
+.daycycle-section[data-mood="4"] .dc-win-2,
+.daycycle-section[data-mood="4"] .dc-win-4 {
+  fill: #f5cd7e;
+}
+
+.daycycle-section[data-mood="4"] .dc-win-1,
+.daycycle-section[data-mood="4"] .dc-win-3,
+.daycycle-section[data-mood="4"] .dc-win-5 {
+  fill: #24453a;
+}
+
+.dc-door {
+  fill: #d7e4dd;
+  transition: fill 0.5s ease;
+}
+
+.daycycle-section[data-mood="3"] .dc-door,
+.daycycle-section[data-mood="4"] .dc-door {
+  fill: #f3d59c;
+}
+
+.dc-keybox {
+  fill: var(--color-sand);
+}
+
+.dc-ground {
+  stroke: currentColor;
+  stroke-width: 2;
+  opacity: 0.35;
+}
+
+/* ---------- Flydende Live Desk chat-widget ---------- */
+
+.live-desk-toggle {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 1000;
+  display: inline-flex;
   align-items: center;
-  padding: var(--space-4);
+  gap: 0.6rem;
+  padding: 0.85rem 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--color-accent);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 14px 32px rgba(16, 42, 34, 0.28);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.live-desk-toggle:hover {
+  background: var(--color-accent-hover);
+  transform: translateY(-2px);
+}
+
+.live-desk-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-sand);
+  box-shadow: 0 0 0 3px rgba(201, 169, 122, 0.3);
+}
+
+.live-desk-panel {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 5.2rem;
+  z-index: 1001;
+  width: min(390px, calc(100vw - 2rem));
+  height: min(540px, calc(100vh - 7rem));
+  display: flex;
+  flex-direction: column;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  animation: fadeUp 0.35s ease both;
+  box-shadow: 0 24px 56px rgba(16, 42, 34, 0.24);
+  animation: fadeUp 0.22s ease both;
 }
 
-.experience-points {
-  display: grid;
-  gap: 0.85rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.live-desk-panel[hidden] {
+  display: none;
 }
 
-.experience-points li {
-  padding: 0.85rem 1rem;
+.live-desk-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.9rem 1.1rem;
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
+.live-desk-head strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.live-desk-status {
+  display: block;
+  font-size: 0.78rem;
+  color: #d6e4dd;
+}
+
+.live-desk-close {
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.2rem 0.4rem;
+}
+
+.live-desk-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
   background: var(--color-bg);
-  border-left: 3px solid var(--color-sand);
-  font-size: 0.94rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.ld-msg {
+  max-width: 86%;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.ld-msg.is-ai {
+  align-self: flex-start;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+
+.ld-msg.is-guest {
+  align-self: flex-end;
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
+.ld-confirm-link {
+  display: inline-block;
+  margin-top: 0.55rem;
+  padding: 0.45rem 0.85rem;
+  background: var(--color-accent);
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.ld-confirm-link:hover {
+  background: var(--color-accent-hover);
+}
+
+.live-desk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.55rem 0.9rem;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.ld-chip {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.ld-chip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.live-desk-form {
+  display: flex;
+  gap: 0.45rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.live-desk-form input {
+  flex: 1;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+.live-desk-form button {
+  padding: 0.55rem 0.95rem;
 }
 
 /* ---------- Diskret kontaktsektion med smooth overgang til footer ---------- */
@@ -617,7 +939,7 @@
 @media (max-width: 920px) {
   .hero-grid,
   .contact-banner-grid,
-  .experience-panel,
+  .daycycle-grid,
   .booking-layout {
     grid-template-columns: 1fr;
   }

@@ -118,4 +118,14 @@ const otpSendLimiter = rateLimit({
   message: createLimitMessage('Du har bedt om for mange koder. Vent 15 minutter og prøv igen'),
 });
 
-module.exports = { loginLimiter, signupLimiter, globalApiLimiter, otpSendLimiter };
+// Live Desk web-chat: højst 25 beskeder pr. 15 minutter pr. IP, så AI-API'et ikke misbruges.
+const chatLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 25,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  store: new PostgresRateLimitStore('chat'),
+  message: createLimitMessage('Du har sendt mange beskeder på kort tid. Vent et øjeblik og prøv igen'),
+});
+
+module.exports = { loginLimiter, signupLimiter, globalApiLimiter, otpSendLimiter, chatLimiter };

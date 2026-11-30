@@ -14,13 +14,20 @@ const verifyCodeForm = document.getElementById('verify-code-form');
 const otpCodeInput = document.getElementById('otp-code');
 const verifyCodeBtn = document.getElementById('verify-code-btn');
 
+const emailVerifyBox = document.getElementById('email-verify-box');
+const sendEmailCodeBtn = document.getElementById('send-email-code-btn');
+const verifyEmailForm = document.getElementById('verify-email-form');
+const emailOtpInput = document.getElementById('email-otp-code');
+const verifyEmailBtn = document.getElementById('verify-email-btn');
+
 // Fylder formularen og statuslinjerne ud fra brugerobjektet.
 function renderProfile(user) {
   emailEl.textContent = `Logget ind som ${user.email}`;
   emailStatusEl.textContent = user.email_verified_at ? 'Bekræftet' : 'Ikke bekræftet endnu';
   phoneStatusEl.textContent = user.phone_verified_at ? 'Bekræftet' : 'Ikke bekræftet endnu';
 
-  // Vis kun SMS-bekræftelsesboksen, når telefonnummeret ikke er bekræftet endnu.
+  // Vis kun bekræftelsesboksene, når e-mail eller telefon ikke er bekræftet endnu.
+  emailVerifyBox.hidden = Boolean(user.email_verified_at || !user.email);
   verifyBox.hidden = Boolean(user.phone_verified_at || !user.phone);
 
   form.name.value = user.name || '';
@@ -114,6 +121,47 @@ verifyCodeForm.addEventListener('submit', async (event) => {
     window.OpallyApi.showMessage(messageEl, err.message, 'error');
   } finally {
     verifyCodeBtn.disabled = false;
+  }
+});
+
+// Sender en 6-cifret e-mail-kode via notifikationskøen.
+sendEmailCodeBtn.addEventListener('click', async () => {
+  window.OpallyApi.hideMessage(messageEl);
+  sendEmailCodeBtn.disabled = true;
+  try {
+    const data = await window.OpallyApi.apiRequest('POST', '/api/auth/send-email-code');
+    verifyEmailForm.hidden = false;
+    emailOtpInput.focus();
+    window.OpallyApi.showMessage(
+      messageEl,
+      `Vi har sendt en 6-cifret kode til din e-mail (gyldig i ${data.expires_in_minutes} min.).`,
+      'success'
+    );
+  } catch (err) {
+    window.OpallyApi.showMessage(messageEl, err.message, 'error');
+  } finally {
+    sendEmailCodeBtn.disabled = false;
+  }
+});
+
+// Verificerer den 6-cifrede e-mail-kode og markerer e-mailadressen som bekræftet.
+verifyEmailForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  window.OpallyApi.hideMessage(messageEl);
+  verifyEmailBtn.disabled = true;
+  try {
+    const data = await window.OpallyApi.apiRequest('POST', '/api/auth/verify', {
+      code: emailOtpInput.value.trim(),
+      channel: 'email',
+    });
+    renderProfile(data.user);
+    verifyEmailForm.hidden = true;
+    emailOtpInput.value = '';
+    window.OpallyApi.showMessage(messageEl, 'Din e-mailadresse er nu bekræftet!', 'success');
+  } catch (err) {
+    window.OpallyApi.showMessage(messageEl, err.message, 'error');
+  } finally {
+    verifyEmailBtn.disabled = false;
   }
 });
 
