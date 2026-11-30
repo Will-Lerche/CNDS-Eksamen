@@ -108,7 +108,7 @@ function buildSystemPrompt(knowledge, clarificationAllowed, booking) {
   if (booking) {
     bookingRules = [
       '- Spørger gæsten om sin egen booking, så svar kun ud fra BOOKING nedenfor. Står oplysningen ikke der, fx en kode, så brug "handover".',
-      '- Du kan ikke selv ændre noget. Beder gæsten om at ændre forventet ankomsttid, hund eller bemærkning på bookingen, så brug "propose_change". Systemet tilføjer automatisk et bekræftelseslink nederst i samme besked. Skriv i "reply" i helt almindeligt, venligt dansk (uden tekniske feltnavne), hvilken ændring gæsten skal bekræfte via linket nedenfor. Skriv aldrig selv et link eller en pladsholder for et link, og skriv aldrig, at ændringen allerede er foretaget.',
+      '- Du kan ikke selv ændre noget. Beder gæsten om at ændre forventet ankomsttid, hund eller bemærkning på bookingen, så brug "propose_change". Systemet indsætter automatisk et bekræftelseslink lige nedenunder i DENNE SAMME besked. Skriv i "reply" i helt almindeligt, venligt dansk (uden tekniske feltnavne), hvilken ændring gæsten kan bekræfte via linket nedenfor. Skriv ALDRIG "i en separat besked" eller "en ny besked", skriv aldrig selv et link eller en pladsholder for et link, og skriv aldrig, at ændringen allerede er foretaget.',
       '- Alle andre ændringer, fx datoer, værelsestype, antal gæster eller afbestilling, kan du ikke foreslå. Brug "handover".',
     ];
     bookingSection = ['', 'BOOKING (gæstens egen booking):', formatBooking(booking)];

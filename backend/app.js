@@ -43,8 +43,11 @@ app.use((req, res, next) => {
   next();
 });
 
-// Middleware, der læser requestens body. Grænsen på 10 kB beskytter mod meget
-// store requests, der kan bruges til at overbelaste serveren.
+// Middleware, der læser requestens body.
+// Mailguns indgående e-mail-webhooks indeholder fulde e-mail-headers og HTML-tekst
+// (typisk 15-100 kB), så denne ene rute får en grænse på 512 kB.
+// Resten af appen beholder den stramme grænse på 10 kB mod overbelastning.
+app.use('/webhooks/mailgun/inbound', express.urlencoded({ extended: false, limit: '512kb' }));
 app.use(express.json({ limit: '10kb' }));                          // JSON fra vores egen frontend
 app.use(express.urlencoded({ extended: false, limit: '10kb' }));   // formulardata, fx webhooks fra Twilio
 app.use(cookieParser());                                           // læser Cookie-headeren til req.cookies
