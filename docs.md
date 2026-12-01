@@ -437,7 +437,7 @@ To Droplets hos DigitalOcean i London med Ubuntu 24.04. De ligger i samme VPC (p
 ### App-Dropletten
 - Appen er klonet fra GitHub til `/opt/CNDS-Eksamen` og installeret med `npm ci`
 - `.env` ligger i `/opt/CNDS-Eksamen` med rettighederne `600` (kun root kan læse den). Den har `NODE_ENV=production`, `PORT=3000`, `PUBLIC_URL=https://quietdesk.live`, `ADMIN_URL=https://admin.quietdesk.live`, sin egen `JWT_SECRET` og `DATABASE_URL` til `opally`
-- PM2 kører appen med `ecosystem.config.js` (én instans på port 3000). `pm2 save` og `pm2 startup` er kørt, så appen starter igen efter en genstart
+- PM2 kører appen med `ecosystem.config.js`: to instanser af `server.js` (`cnds-server-1` på port 3000 og `cnds-server-2` på port 3001) bag Nginx og én `cnds-worker`. `pm2 save` og `pm2 startup` er kørt, så de tre processer starter igen efter en genstart. Kører PM2 ikke, svarer Nginx `502 Bad Gateway`
 - Firewall (ufw): tillader 22, 80 og 443/tcp. Al anden indgående trafik afvises
 - Testet udefra: port 22, 80 og 443 svarer. Port 3000 (Node) og 5432 svarer ikke
 - En ny version lægges op med `cd /opt/CNDS-Eksamen`, `git pull`, `npm ci`, `npm run migrate` og `pm2 reload ecosystem.config.js`. Afprøvet ved opdateringen med Twilio-koden
