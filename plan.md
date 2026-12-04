@@ -45,7 +45,8 @@ Status på arbejdet. Reglerne for filen står i `AGENTS.md`.
 - [x] Nginx: server blocks for domænet og `admin`, og HTTP omdirigeres til HTTPS
 - [x] Certifikat fra Let's Encrypt for domænet, `www` og `admin`
 - [ ] Sikkerhedsheaders i Nginx (HSTS, Content-Security-Policy, nosniff, Referrer-Policy)
-- [~] Nginx mod DoS: `limit_req` pr. IP og korte `client_header_timeout` og `client_body_timeout` (slowloris)
+- [x] Nginx mod DoS: `limit_req` og `limit_conn` pr. IP (egen, højere grænse for `/api/health`) og korte `client_header_timeout` og `client_body_timeout` (slowloris)
+- [x] Web caching i Nginx med `proxy_cache` for forsiden og de statiske filer
 - [x] Firewall: ufw på app-Dropletten åbner kun 22, 80 og 443. Node lytter kun på `127.0.0.1`
 - [ ] Tilføj miljøvariablerne fra afsnit 6 i `specs.md` til `.env.example` (kun navne)
 
