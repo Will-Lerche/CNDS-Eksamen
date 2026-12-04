@@ -130,7 +130,7 @@ CNDS-Eksamen/
 6. Når personen har bekræftet, at det virker: sæt opgaven til færdig i `plan.md`, og opdater `docs.md` i samme branch
 7. Merge kun til `main`, når personen beder om det. Brug aldrig force-push
 
-Branch-navne: `kategori/kort-beskrivelse` med små bogstaver og bindestreger og uden æ, ø og å. Kategorier: `funktion`, `rettelse`, `opsaetning` og `dokumentation`. Fx `funktion/login`, `rettelse/dobbeltbooking` og `opsaetning/node-projekt`
+Branch-navne: `kategori/kort-beskrivelse` med små bogstaver og bindestreger. Æ, ø og å er tilladt. Kategorier: `funktion`, `rettelse`, `opsætning` og `dokumentation`. Fx `funktion/login`, `rettelse/dobbeltbooking` og `opsætning/node-projekt`
 
 ## plan.md
 - Én opgave pr. linje, grupperet pr. funktion
