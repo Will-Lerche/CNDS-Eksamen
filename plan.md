@@ -44,19 +44,19 @@ Status på arbejdet. Reglerne for filen står i `AGENTS.md`.
 - [ ] Opret Mailguns inbound route, der sender indgående e-mail til `/webhooks/mailgun/inbound`
 - [x] Nginx: server blocks for domænet og `admin`, og HTTP omdirigeres til HTTPS
 - [x] Certifikat fra Let's Encrypt for domænet, `www` og `admin`
-- [ ] Sikkerhedsheaders i Nginx (HSTS, Content-Security-Policy, nosniff, Referrer-Policy)
+- [x] Sikkerhedsheaders i Nginx (HSTS, Content-Security-Policy, nosniff, Referrer-Policy)
 - [x] Nginx mod DoS: `limit_req` og `limit_conn` pr. IP (egen, højere grænse for `/api/health`) og korte `client_header_timeout` og `client_body_timeout` (slowloris)
 - [x] Web caching i Nginx med `proxy_cache` for forsiden og de statiske filer
 - [x] Firewall: ufw på app-Dropletten åbner kun 22, 80 og 443. Node lytter kun på `127.0.0.1`
-- [ ] Tilføj miljøvariablerne fra afsnit 6 i `specs.md` til `.env.example` (kun navne)
+- [x] Tilføj miljøvariablerne fra afsnit 6 i `specs.md` til `.env.example` (kun navne)
 
 ## Load balancing
 - [ ] Tjek antallet af vCPU'er på app-Dropletten med `nproc`
-- [ ] PM2: start `server.js` to gange på port 3000 og 3001 og `worker.js` én gang i `ecosystem.config.js`
-- [ ] Nginx: `upstream` med `127.0.0.1:3000` og `127.0.0.1:3001`
+- [x] PM2: start `server.js` to gange på port 3000 og 3001 og `worker.js` én gang i `ecosystem.config.js`
+- [x] Nginx: `upstream` med `127.0.0.1:3000` og `127.0.0.1:3001`
 - [x] `trust proxy` sat til `loopback` i Express
-- [ ] Rate limiterens tællere i PostgreSQL
-- [ ] Headeren `X-Instance` ud fra `INSTANCE_NAME`
+- [x] Rate limiterens tællere i PostgreSQL
+- [x] Headeren `X-Instance` ud fra `INSTANCE_NAME`
 - [ ] Loadtest med én og to instanser, og failover-test med `pm2 stop`
 
 ## Funktioner
@@ -65,7 +65,7 @@ Login, engangskoder og AI-svar er tilføjet. Resten tilføjes, når `specs.md` e
 ### Login og sessioner (F8, F9)
 - [x] Databasetabeller: `users`, `sessions` og `otp_codes`
 - [x] Hjælpefunktioner til passwords: hash og sammenlign med bcrypts asynkrone funktioner
-- [~] Mål svartiden for bcrypt ved cost 10, 12 og 14, og vælg cost-faktor
+- [x] Mål svartiden for bcrypt ved cost 10, 12 og 14, og vælg cost-faktor
 - [x] Hjælpefunktioner til sessioner: opret session-id, signér og verificér JWT, tilbagekald session
 - [x] Hjælpefunktioner, der sætter og rydder `__Host-guest` og `__Host-staff` med de rigtige flag
 - [x] Middleware `requireAuth`: tjek JWT'ens signatur og udløb, og slå sessionen op
@@ -77,8 +77,8 @@ Login, engangskoder og AI-svar er tilføjet. Resten tilføjes, når `specs.md` e
 - [x] `POST /api/auth/login` med samme fejlbesked og dummy-hash ved ukendt e-mail
 - [x] `POST /api/auth/logout`, der tilbagekalder sessionen og rydder cookien
 - [x] `GET /api/me` og `PATCH /api/me`
-- [ ] Rate limiting på oprettelse, login og udsendelse af engangskoder, og `trust proxy` sat til Nginx
-- [ ] Sider: opret profil, log ind, bekræft kode og min profil (HTML, CSS og `fetch()`)
+- [x] Rate limiting på oprettelse, login og udsendelse af engangskoder, og `trust proxy` sat til Nginx
+- [x] Sider: opret profil, log ind, bekræft kode og min profil (HTML, CSS og `fetch()`)
 - [x] Script, der opretter en personalebruger på serveren
 - [x] `POST /api/admin/auth/login` (password)
 - [x] `POST /api/admin/auth/logout`
@@ -86,13 +86,13 @@ Login, engangskoder og AI-svar er tilføjet. Resten tilføjes, når `specs.md` e
 - [ ] Test med curl og Burp Suite: ændret JWT, udløbet JWT, genbrug efter logout, cookie-flag, cookie sendt til forkert host, CSRF fra fremmed `Origin`, for mange loginforsøg
 
 ### Engangskoder (F8, F17)
-- [~] Generér en 6-cifret kode med `crypto.randomInt`
-- [ ] Gem HMAC-SHA256 af koden med formål, kanal, udløb og forsøgstæller, og ugyldiggør ældre koder til samme formål
-- [ ] Verificér med `crypto.timingSafeEqual`, højst 5 forsøg, og markér koden som brugt
-- [ ] Send koden gennem notifikationskøen som SMS eller e-mail (kræver køen fra notifikationer)
+- [x] Generér en 6-cifret kode med `crypto.randomInt`
+- [x] Gem HMAC-SHA256 af koden med formål, kanal, udløb og forsøgstæller, og ugyldiggør ældre koder til samme formål
+- [x] Verificér med `crypto.timingSafeEqual`, højst 5 forsøg, og markér koden som brugt
+- [x] Send koden gennem notifikationskøen som SMS eller e-mail (kræver køen fra notifikationer)
 - [ ] Rate limiting på engangskoder pr. modtager (telefonnummer eller e-mailadresse), ikke kun pr. bruger
-- [ ] `POST /api/auth/verify` til bekræftelse af e-mail og telefon
-- [ ] Ny migration: formålet `verify_trusted_contact` i stedet for `booking_access` i `otp_codes`
+- [x] `POST /api/auth/verify` til bekræftelse af e-mail og telefon
+- [x] Ny migration: formålet `verify_trusted_contact` i stedet for `booking_access` i `otp_codes`
 - [ ] Test: forkert kode, udløbet kode, genbrugt kode, for mange forsøg og kode til et andet formål
 
 ### AI-svar (F1, F2)
@@ -104,18 +104,18 @@ Login, engangskoder og AI-svar er tilføjet. Resten tilføjes, når `specs.md` e
 - [x] Systemprompt: svar kun ud fra hotelviden, ellers ét afklarende spørgsmål eller overdragelse til personalet
 - [x] Tjek AI'ens JSON-svar på serveren. Ugyldigt svar, timeout eller fejl fra Mistral giver overdragelse
 - [ ] Falsk AI til loadtest og udvikling uden nøgle, så loadtesten ikke rammer Mistral
-- [ ] Testscript med 10-15 spørgsmål, der tjekker udfald, svartid og opdigtede oplysninger
+- [x] Testscript med 10-15 spørgsmål, der tjekker udfald, svartid og opdigtede oplysninger
 - [x] Databasetabel `ai_actions`, og log hver AI-handling med udfald og svartider
 - [x] Systemprompt og tjek af AI'ens svar: bookingoplysninger til en genkendt afsender og udfaldet `propose_change` med kun ankomsttid, hund og bemærkning (F3, F16)
 - [x] Kobl AI'en på workeren: hent samtalen, hotelviden og gæstens booking, når afsenderen er en bekræftet kontaktoplysning (F3), og send svaret i samme kanal (kræver køen, samtaler og webhooks)
-- [~] Grænse på indgående beskeder pr. afsender (30 pr. time). Over grænsen kaldes AI'en ikke, og samtalen gives videre til personalet (denial of wallet)
+- [x] Grænse på indgående beskeder pr. afsender (30 pr. time). Over grænsen kaldes AI'en ikke, og samtalen gives videre til personalet (denial of wallet)
 - [ ] Test: samme Twilio-webhook sendt to gange giver kun ét svar, og en besked med `<script>` vises som tekst i admin
 
 ### Ændringer via samtale og betroede kontaktoplysninger (F16, F17)
 Detaljerne står i afsnit 6 i `specs.md` under "Identitet og ændringer i SMS- og e-mail-samtaler".
 - [x] Databasetabeller: `trusted_contacts` og `pending_changes`
 - [x] Find afsenderen blandt bekræftede kontaktoplysninger på profilen og i `trusted_contacts` (F3)
-- [ ] `POST /api/bookings/:id/trusted-contacts` og `POST /api/bookings/:id/trusted-contacts/:contact_id/verify` med engangskode til den betroede kontaktoplysning (F17)
+- [x] `POST /api/bookings/:id/trusted-contacts` og `POST /api/bookings/:id/trusted-contacts/:contact_id/verify` med engangskode til den betroede kontaktoplysning (F17)
 - [ ] E-mail til gæsten, når en betroet kontaktoplysning tilføjes (F17)
 - [ ] Betroede telefonnumre og e-mailadresser på siden Book (F17)
 - [x] Opret en ventende ændring med token (128 bit, kun hash gemmes, udløb efter 15 minutter, kan bruges én gang), og send linket til den bekræftede kontaktoplysning (F16)

@@ -12,7 +12,7 @@ Dokumentation af, hvordan den byggede kode virker. Skrevet af AI-værktøjer på
 ## Overblik
 Kort beskrivelse af systemets dele, og hvordan de taler sammen.
 
-Én Node/Express-app (`backend/server.js`) serverer både API'et og de statiske sider. Hvilke sider der vises, afhænger af Host-headeren: hoveddomænet får `frontend/hotel`, og `admin.`-subdomænet får `frontend/admin`. `frontend/shared` serveres på begge. Appen lytter kun på `127.0.0.1` og skal nås gennem Nginx på serveren. Appen forbinder til PostgreSQL gennem én fælles connection pool (`backend/db/pool.js`). Tabellerne laves med nummererede SQL-migrationer. `backend/services/ai.js` kan svare en gæst ud fra hotelviden i databasen og evt. gæstens booking og foreslå en ændring af ankomsttid, hund og bemærkning. Den kalder Mistrals chat-API over HTTPS gennem `backend/services/mistral.js`. AI'en er endnu ikke koblet på noget flow. Der er endnu ingen kø eller worker.
+Én Node/Express-app (`backend/server.js`) serverer både API'et og de statiske sider. Hvilke sider der vises, afhænger af Host-headeren: hoveddomænet får `frontend/hotel`, og `admin.`-subdomænet får `frontend/admin`. `frontend/shared` serveres på begge. Appen lytter kun på `127.0.0.1` og skal nås gennem Nginx på serveren. Appen forbinder til PostgreSQL gennem én fælles connection pool (`backend/db/pool.js`). Tabellerne laves med nummererede SQL-migrationer. `backend/services/ai.js` kan svare en gæst ud fra hotelviden i databasen og evt. gæstens booking og foreslå en ændring af ankomsttid, hund og bemærkning. Den kalder Mistrals chat-API over HTTPS gennem `backend/services/mistral.js`. Indgående SMS og e-mail kommer ind som webhooks fra Twilio og Mailgun og gemmes i databasen. Den separate proces `backend/worker.js` lader AI'en svare og sender svar, engangskoder og bekræftelser ud fra notifikationskøen i PostgreSQL. På hjemmesiden kan gæsten også skrive til AI'en i Live Desk-chatten (`POST /api/chat`). PM2 kører to instanser af appen og én worker, og Nginx fordeler trafikken mellem instanserne.
 
 ## Kør projektet
 Kommandoer til installation, start og test. Hvilke miljøvariabler der kræves (kun navne, aldrig værdier).
@@ -303,10 +303,58 @@ deploy/
 - Formål: CLI-script til at oprette en personalebruger i databasen (ingen offentlig oprettelse af personale)
 
 ### backend/routes/webhooks.js
-- Formål: modtager indgående webhooks fra Twilio (`POST /webhooks/twilio/sms` og `POST /webhooks/twilio/status`)
-- Vigtigste funktioner: middlewaret `requireTwilioSignature` tjekker `X-Twilio-Signature` ud fra den offentlige URL (`PUBLIC_URL + req.originalUrl`) og afviser ugyldige requests med `403`. Indgående SMS svarer hurtigt med `200 OK` og tomt TwiML-XML (`<Response></Response>`). Status-webhook svarer `204`. Logger kun `MessageSid` og status, aldrig afsendernummer eller beskedtekst
-- Fagbegreber i filen: webhook, HMAC-SHA1-signatur, reverse proxy (offentlig vs. intern URL), ingen persondata i logs
-- Afhænger af: `express`, `config.js`, `errors.js`, `services/sms.js`
+- Formål: modtager indgående webhooks fra Twilio (`POST /webhooks/twilio/sms` og `POST /webhooks/twilio/status`) og Mailgun (`POST /webhooks/mailgun/inbound`)
+- Twilio: middlewaret `requireTwilioSignature` tjekker `X-Twilio-Signature` ud fra den offentlige URL (`PUBLIC_URL + req.originalUrl`) og afviser ugyldige requests med `403`. Indgående SMS gemmes med `recordInboundMessage` (idempotent på `MessageSid`), og der svares hurtigt med `200 OK` og tomt TwiML-XML (`<Response></Response>`). AI-svaret laves bagefter af `worker.js`. Status-webhook opdaterer leveringsstatus og svarer `204`. Logger kun `MessageSid` og status, aldrig afsendernummer eller beskedtekst
+- Mailgun: tjekker HMAC-SHA256-signaturen og at timestamp er højst 5 minutter gammelt (`verifyMailgunSignature`). Mailguns `token` gemmes i `webhook_nonces`, så samme webhook ikke kan genafspilles (replay attack giver `403`). Afsenderen tages fra `sender`, aldrig fra `Reply-To`, og teksten fra `stripped-text` eller `body-plain` (højst 4000 tegn). Bodyen må højst være 512 kB (sat i `app.js`)
+- Fagbegreber i filen: webhook, HMAC-SHA1- og HMAC-SHA256-signatur, nonce mod replay attacks, idempotens, reverse proxy (offentlig vs. intern URL), ingen persondata i logs
+- Afhænger af: `express`, `config.js`, `errors.js`, `db/pool.js`, `services/sms.js`, `services/email.js`, `services/conversations.js`, `services/notifications.js`
+
+### backend/routes/chat.js
+- Formål: `POST /api/chat`, Live Desk-chatten på hotellets hjemmeside, hvor AI'en svarer med det samme i browseren
+- Browseren sender samtalen (højst 12 beskeder med rollerne `guest` og `ai`), som valideres på serveren. Er gæsten logget ind (gyldig `__Host-guest`-cookie og aktiv session), får AI'en gæstens seneste bekræftede booking med dekrypteret nøglebokskode og kan foreslå ændringer. Forslaget bliver til et bekræftelseslink via `services/pendingChanges.js`, så intet ændres, før gæsten klikker. Uden login svarer AI'en kun på generelle spørgsmål
+- Beskyttet af `checkOrigin` (CSRF) og `chatLimiter` (25 pr. 15 min pr. IP i PostgreSQL), så chatten ikke kan bruges til at løbe AI-regningen op
+- Fagbegreber i filen: valgfri autentificering, validering af input fra klienten, rate limiting, denial of wallet, mindste privilegium
+- Afhænger af: `cookies.js`, `services/sessions.js`, `services/ai.js`, `services/pendingChanges.js`, `services/crypto.js`, `middleware/rateLimits.js`
+
+### backend/routes/bookingChanges.js
+- Formål: `POST /api/booking-changes/preview` og `POST /api/booking-changes/confirm` til siden Bekræft ændring (F16). Kræver ikke login. Tokenet i bodyen er adgangsbeviset
+- Begge bruger POST med tokenet i JSON-bodyen, så tokenet aldrig står i en URL i Nginx' logs. `preview` viser før og efter uden at ændre noget. Først `confirm` udfører ændringen
+- Afhænger af: `services/pendingChanges.js`
+
+### backend/services/pendingChanges.js
+- Formål: ventende bookingændringer med engangstoken (F16). AI'en ændrer aldrig bookingen selv. Den foreslår en ændring, og serveren laver et link, som gæsten skal klikke på
+- `createPendingChange` laver et tilfældigt 128-bit token, gemmer kun SHA-256-hashen i `pending_changes` og giver linket `<PUBLIC_URL>/confirm-change.html#<token>`. Tokenet står efter `#`, så browseren ikke sender det til serveren, når siden hentes. Tokenet udløber efter 15 minutter og kan kun bruges én gang
+- `previewPendingChange` viser før og efter. `confirmPendingChange` validerer igen (fx at hund er tilladt på værelset og prisen for hund), udfører ændringen i én transaktion, markerer tokenet som brugt, logger i `booking_changes` og lægger en bekræftelse i notifikationskøen
+- Fagbegreber i filen: engangstoken (nonce), hashing af tokens, udløb, transaktioner, mindste privilegium (AI'en kan kun foreslå)
+- Afhænger af: `db/pool.js`, `config.js`, `services/bookings.js`, `services/notifications.js`
+
+### backend/services/notifications.js
+- Formål: notifikationskøen i PostgreSQL (tabellen `notifications`). Webhooks, bookinger, engangskoder og personalesvar lægger udgående SMS'er og e-mails i køen, så HTTP-svaret kan sendes med det samme
+- `enqueueNotification` kan køre inde i en transaktion, så beskeden kun kommer i køen, hvis resten lykkes. `claimNextQueuedNotification` reserverer den ældste besked med `FOR UPDATE SKIP LOCKED`, så samme besked ikke sendes to gange. Fejler afsendelsen, prøves igen op til 3 gange (`markNotificationFailed`). `updateDeliveryStatusByProviderId` opdaterer leveringsstatus fra Twilios status-webhook
+- Fagbegreber i filen: asynkron kø, transaktioner, låsning af rækker, genforsøg
+- Afhænger af: `db/pool.js`
+
+### backend/services/email.js
+- Formål: den eneste fil, der sender e-mail (SMTP gennem Mailgun med Nodemailer) og tjekker Mailguns webhook-signaturer
+- Sender over port 2525 med STARTTLS, fordi DigitalOcean blokerer 25, 465 og 587. Med `EMAIL_DRY_RUN=true` simuleres afsendelsen, så man kan teste uden Mailgun-konto
+- `verifyMailgunSignature` beregner HMAC-SHA256 af `timestamp + token` med `MAILGUN_WEBHOOK_SIGNING_KEY`, sammenligner med `crypto.timingSafeEqual` og afviser timestamps over 5 minutter
+- Fagbegreber i filen: SMTP, STARTTLS, HMAC-SHA256, timing-angreb, replay attacks
+- Afhænger af: `config.js`, `errors.js`
+
+### backend/worker.js
+- Formål: egen proces (startes én gang af PM2 eller med `npm run worker`), der arbejder i baggrunden, så webhooks og bookinger kan svare med det samme
+- Hver runde (`runWorkerTick`): behandler én ubehandlet gæstebesked med AI'en (`processInboundMessageWithAi`) og sender én notifikation fra køen. SMS går gennem Twilio, e-mail gennem Mailgun. Engangskoder sendes med afsendernavnet `QuietDesk`, mens svar i samtaler sendes fra hotellets nummer, så gæsten kan svare. Er der ikke noget at lave, venter workeren 400-800 ms og spørger databasen igen (polling)
+- Kører som én proces, så samme besked ikke behandles af to workers. Er Twilio, Mailgun eller Mistral nede, bliver opgaven i køen
+- Fagbegreber i filen: baggrundsproces, kø, polling, asynkron kommunikation med tredjepartstjenester
+- Afhænger af: `db/pool.js`, `services/sms.js`, `services/email.js`, `services/notifications.js`, `services/conversations.js`
+
+### backend/routes/admin/conversations.js, stats.js, aiLog.js og knowledge.js
+- Formål: personalets endpoints på admin-subdomænet. Alle kræver `requireAdminHost`, `requireAuth('staff')` og `requireRole('staff')`
+- `conversations.js`: indbakken med statusfilter, én samtale med alle beskeder, overtagelse fra AI'en (`status = 'human'`) og svar til gæsten i samme kanal via notifikationskøen (F4, F5)
+- `stats.js`: nøgletal for bookinger, ændringer, samtaler og AI-udfald (F13)
+- `aiLog.js`: de seneste 50 AI-handlinger med udfald, vidensemner og svartider (F13)
+- `knowledge.js`: læs, opret og ret hotellets godkendte viden, som AI'en svarer ud fra (F7)
+- Afhænger af: `services/conversations.js` og middlewaret til login og admin-host
 
 ### tests/loginGrundlag.js
 - Formål: tester login-grundlaget uden login-ruter. Skriver OK eller FEJL pr. test og afslutter med exit-kode 1, hvis noget fejler
@@ -339,8 +387,33 @@ deploy/
 - Tester: E.164-validering, afvisning af tom og for lang SMS, `dryRun`-afsendelse, HMAC-SHA1 signaturtjek, og rigtige HTTP POST-requests mod `/webhooks/twilio/sms` og `/webhooks/twilio/status` (gyldig signatur, forfalsket signatur, manglende signatur, ændret body og manglende felter). Med `--send +45...` sendes én rigtig test-SMS via Twilio
 - Afhænger af: `backend/app.js`, `backend/services/sms.js` og `.env` (kun ved `--send`)
 
+### tests/emailGrundlag.js
+- Formål: tester `services/email.js` uden Mailgun-konto: afsendelse i dry-run, validering af e-mailadresser, HMAC-SHA256-signaturen (gyldig, forfalsket og manglende) og afvisning af timestamps over 5 minutter
+- Afhænger af: `backend/services/email.js`
+
+### tests/authRuter.js
+- Formål: tester de rigtige HTTP-ruter til opret profil, login, min profil, logout og admin-login mod Express-appen. Opretter midlertidige testbrugere og sletter dem igen
+- Afhænger af: udviklingsdatabasen (åben SSH-tunnel)
+
+### tests/bookingsRuter.js
+- Formål: tester ledighed og hele booking-flowet (F10, F11): prisen beregnes på serveren, mass assignment, idempotens, IDOR (en anden gæsts booking), ændring og afbestilling
+- Afhænger af: udviklingsdatabasen med migrationer og seed
+
+### tests/samtalerOgAdmin.js
+- Formål: tester hele flowet med 0 SMS-credits: Twilio-webhook, idempotens, workeren (Mistral og notifikationskøen i dry-run), status-webhook og admin-indbakken med overtagelse, personalesvar, statistik, AI-log og hotelviden
+- Afhænger af: udviklingsdatabasen og `AI_API_KEY`
+
+### tests/chatMedAi.js
+- Formål: interaktiv chat i terminalen direkte mod `services/ai.js`, så man kan prøve AI'en uden SMS. Med `--booking` får AI'en en fiktiv booking (F3, F16)
+- Afhænger af: udviklingsdatabasen og `AI_API_KEY`
+
+### tests/sikkerhedTest.js
+- Formål: sikkerheds- og netværkstest mod produktionssiden (`https://quietdesk.live` og `https://admin.quietdesk.live`) til rapporten og den mundtlige prøve
+- Tester: HTTP omdirigeres til HTTPS, sikkerhedsheaders (HSTS, CSP, nosniff, Referrer-Policy), at `X-Powered-By` er fjernet, `X-Instance` ved load balancing, caching af statiske filer og `no-store` på API og admin, CSRF fra fremmed `Origin`, admin-API på hoveddomænet, falsk Twilio-webhook og adgang uden cookie
+- Afhænger af: at siden kører på serveren
+
 ### ecosystem.config.js
-- Formål: PM2-opsætning på serveren. Starter `backend/server.js` med `NODE_ENV=production`
+- Formål: PM2-opsætning på serveren. Starter `backend/server.js` to gange (`cnds-server-1` på port 3000 med `INSTANCE_NAME=app-1` og `cnds-server-2` på port 3001 med `app-2`) og `backend/worker.js` én gang (`cnds-worker`), alle med `NODE_ENV=production`. Nginx fordeler trafikken mellem de to server-instanser
 
 ### deploy/nginx/quietdesk-http.conf
 - Formål: Nginx på port 80. Omdirigerer alle requests til `quietdesk.live`, `www` og `admin` til samme adresse med `https://` (301). Kun `/.well-known/acme-challenge/` svarer over HTTP, med filer fra `/var/www/certbot`, så Let's Encrypt kan kontrollere domænet
@@ -365,9 +438,15 @@ deploy/
 - `hotel/index.html` (+ `js/index.js`): forside med stemningsbillede (`images/hero-hotel.jpg`), interaktiv hurtig-søgebjælke og live værelseskort med billeder fra `/api/rooms/availability`
 - `hotel/book.html` (+ `js/book.js`): booking-side med live ledighed, klikbare værelseskort, sticky opsummering, "Demo – ingen betaling" og `Idempotency-Key`
 - `hotel/bookings.html` (+ `js/bookings.js`): oversigt over egne bookinger med redigering (`PATCH`) og afbestilling (`DELETE`)
-- `hotel/login.html`, `hotel/signup.html` og `hotel/profile.html` (+ `hotel/js/*.js`): gæstelogin, oprettelse af profil og redigering/logout på egen profil
+- `hotel/login.html` (+ `js/login.js`) og `hotel/signup.html` (+ `js/signup.js`): gæstelogin og oprettelse af profil (`POST /api/auth/signup`)
+- `hotel/profile.html` (+ `js/profile.js`): vis og ret egen profil (`GET` og `PATCH /api/me`), logout og bekræftelse af telefon og e-mail med 6-cifret kode (`send-phone-code`, `send-email-code` og `verify`)
+- `hotel/confirm-change.html` (+ `js/confirm-change.js`): siden Bekræft ændring (F16). Læser tokenet efter `#`, henter før og efter med `POST /api/booking-changes/preview` og udfører først ændringen, når gæsten trykker Bekræft (`POST /api/booking-changes/confirm`)
+- `hotel/js/live-desk.js`: Live Desk-chatten, der ligger på forsiden, Book, Mine bookinger og Min profil. Sender samtalen til `POST /api/chat` og viser svaret med `textContent`
+- Betroede telefonnumre (F17) tilføjes og bekræftes på siden Mine bookinger (`js/bookings.js`)
 - `hotel/css/hotel.css`: udseendet på hotellets sider, oven på `base.css`. Serveres på `/css/hotel.css`
-- `admin/login.html` og `admin/inbox.html` (+ `admin/js/*.js`): personalets login og startside på admin-subdomænet
+- `admin/login.html` og `admin/inbox.html` (+ `admin/js/login.js` og `inbox.js`): personalets login og indbakken med samtaler
+- `admin/conversation.html` (+ `js/conversation.js`): én samtale med alle beskeder, hvor personalet kan overtage og svare (F5)
+- `admin/stats.html` (+ `js/stats.js`), `admin/ai-log.html` (+ `js/ai-log.js`) og `admin/knowledge.html` (+ `js/knowledge.js`): statistik, AI-log (F13) og redigering af hotelviden (F7)
 
 ## Endpoints
 | Metode | Sti | Hvad den gør | Kræver login | Fil |
@@ -423,7 +502,7 @@ Hvilke API'er appen kalder, hvad de bruges til, og hvordan fejl og ventetid hån
 
 | Tjeneste | Bruges til | Protokol | Fejl og ventetid | Fil |
 |---|---|---|---|---|
-| Mistral (`api.mistral.ai`) | AI-svar og forslag til ændringer til gæsten (endnu ikke koblet på et flow) | HTTPS POST med JSON. Nøglen fra `AI_API_KEY` i `Authorization: Bearer` | Timeout efter 15 sekunder. HTTP-fejl og netværksfejl kastes som fejl med forklaring | `backend/services/mistral.js` |
+| Mistral (`api.mistral.ai`) | AI-svar og forslag til ændringer til gæsten i SMS, e-mail og Live Desk-chatten | HTTPS POST med JSON. Nøglen fra `AI_API_KEY` i `Authorization: Bearer` | Timeout efter 15 sekunder. HTTP-fejl og netværksfejl kastes som fejl med forklaring | `backend/services/mistral.js` |
 | Twilio (`api.twilio.com`) | Sender udgående SMS og leverer indgående SMS samt leveringsstatus via webhooks | HTTPS POST med HTTP Basic Auth udadtil og `X-Twilio-Signature` (HMAC-SHA1) indadtil | Validering af E.164 og længde før kald. Ugyldig webhook-signatur afvises med `403`. `SMS_DRY_RUN=true` simulerer uden kald | `backend/services/sms.js`, `backend/routes/webhooks.js` |
 | Mailgun (SMTP port 2525 + Inbound Route) | Sender e-mails (svar, bekræftelser, nattevagt-advarsel) og modtager indgående gæste-e-mails | SMTP med STARTTLS på port 2525 (da DigitalOcean blokerer 25/465/587) og HTTPS POST med HMAC-SHA256 + `webhook_nonces` indadtil | Afviser gamle timestamps (> 5 min), ugyldig signatur og genbrugte tokens med `403`. `EMAIL_DRY_RUN=true` simulerer lokalt | `backend/services/email.js`, `backend/routes/webhooks.js` |
 
