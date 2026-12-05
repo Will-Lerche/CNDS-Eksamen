@@ -6,7 +6,7 @@
 const crypto = require('crypto');
 const pool = require('../db/pool');
 const { AppError } = require('../errors');
-const { generateOneTimeCode, hashOtpCode } = require('./otp');
+const { generateOneTimeCode, hashOtpCode, assertOtpRecipientLimit } = require('./otp');
 const { enqueueNotification } = require('./notifications');
 
 const PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/;
@@ -79,6 +79,10 @@ async function addTrustedPhoneContact(userId, bookingId, rawPhone) {
       }
       throw err;
     }
+
+    // Grænse pr. modtager: det betroede nummer kan ikke bombes med koder fra
+    // mange bookinger eller profiler (se assertOtpRecipientLimit i otp.js).
+    await assertOtpRecipientLimit(client, 'sms', phone);
 
     const code = generateOneTimeCode();
     const codeHash = hashOtpCode(code);

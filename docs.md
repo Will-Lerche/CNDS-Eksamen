@@ -178,7 +178,7 @@ deploy/
 
 ### backend/services/trustedContacts.js
 - Formål: betroede telefonnumre på en booking (F17). Hver betroet kontakt bekræftes med en 6-cifret SMS-engangskode sendt til selve det betroede nummer (`verify_trusted_contact` i `otp_codes`), verificeret med `crypto.timingSafeEqual`
-- Vigtigste funktioner: `listTrustedContacts`, `addTrustedPhoneContact`, `verifyTrustedContact`, `removeTrustedContact` (alle med ejerskabstjek mod IDOR)
+- Vigtigste funktioner: `listTrustedContacts`, `addTrustedPhoneContact`, `verifyTrustedContact`, `removeTrustedContact` (alle med ejerskabstjek mod IDOR). `addTrustedPhoneContact` kalder `assertOtpRecipientLimit`, så det betroede nummer højst får 3 koder pr. 15 minutter
 - Afhænger af: `db/pool.js`, `services/otp.js`, `services/notifications.js`, `errors.js`
 
 ### backend/middleware/checkOrigin.js
@@ -194,10 +194,11 @@ deploy/
 - Afhænger af: `bcrypt`, `crypto`
 
 ### backend/services/otp.js
-- Formål: engangskoder (OTP) til bekræftelse af e-mail/telefon, personale-login og bookingadgang (F3, F8)
-- Vigtigste funktioner: `generateOneTimeCode()` giver en 6-cifret streng fra `crypto.randomInt(0, 1000000)`, hvor foranstillede nuller bevares. Resten af filen (HMAC-SHA256, udløb og forsøgstæller) tilføjes i senere opgaver
-- Fagbegreber i filen: kryptografisk sikker tilfældighed, engangskode
-- Afhænger af: `crypto`
+- Formål: engangskoder (OTP) til bekræftelse af gæstens telefon og e-mail (F8). Selve koden gemmes og logges aldrig
+- Vigtigste funktioner: `generateOneTimeCode()` giver en 6-cifret streng fra `crypto.randomInt(0, 1000000)`, hvor foranstillede nuller bevares. `issuePhoneVerificationOtp` og `issueEmailVerificationOtp` gemmer HMAC-SHA256 af koden med `OTP_SECRET`, udløb efter 10 minutter og en forsøgstæller, ugyldiggør ældre koder til samme formål og lægger koden i notifikationskøen. `verifyPhoneOtp` og `verifyEmailOtp` sammenligner med `crypto.timingSafeEqual`, tillader højst 5 forsøg og markerer koden som brugt
+- Grænse pr. modtager: `assertOtpRecipientLimit` afviser med `429`, hvis samme telefonnummer eller e-mailadresse har fået 3 koder de seneste 15 minutter. Den tæller i `notifications`, så alle koder til modtageren tælles, uanset hvilken profil der bad om dem. `otpSendLimiter` tæller kun pr. bruger, så uden denne grænse kunne en angriber med flere profiler sende mange SMS'er til samme nummer (SMS-bombing og denial of wallet). Funktionen kaldes i transaktionen, før koden lægges i køen, og tager en lås pr. modtager med `pg_advisory_xact_lock`, så to samtidige requests på hver sin Node-instans ikke begge slipper igennem. Bruges også af `trustedContacts.js`
+- Fagbegreber i filen: kryptografisk sikker tilfældighed, engangskode, HMAC, timing-angreb, rate limiting pr. modtager, denial of wallet, transaktioner og låse
+- Afhænger af: `crypto`, `db/pool.js`, `config.js`, `errors.js`, `services/notifications.js`
 
 ### backend/services/sessions.js
 - Formål: session-id og JWT til sessioner samt oprettelse, opslag og tilbagekaldelse i tabellen `sessions`

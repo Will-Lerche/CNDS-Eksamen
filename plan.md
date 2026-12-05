@@ -90,7 +90,7 @@ Login, engangskoder og AI-svar er tilføjet. Resten tilføjes, når `specs.md` e
 - [x] Gem HMAC-SHA256 af koden med formål, kanal, udløb og forsøgstæller, og ugyldiggør ældre koder til samme formål
 - [x] Verificér med `crypto.timingSafeEqual`, højst 5 forsøg, og markér koden som brugt
 - [x] Send koden gennem notifikationskøen som SMS eller e-mail (kræver køen fra notifikationer)
-- [ ] Rate limiting på engangskoder pr. modtager (telefonnummer eller e-mailadresse), ikke kun pr. bruger
+- [x] Rate limiting på engangskoder pr. modtager (telefonnummer eller e-mailadresse), ikke kun pr. bruger
 - [x] `POST /api/auth/verify` til bekræftelse af e-mail og telefon
 - [x] Ny migration: formålet `verify_trusted_contact` i stedet for `booking_access` i `otp_codes`
 - [ ] Test: forkert kode, udløbet kode, genbrugt kode, for mange forsøg og kode til et andet formål
