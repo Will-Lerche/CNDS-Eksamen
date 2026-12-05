@@ -11,6 +11,11 @@ const { enqueueNotification } = require('./notifications');
 const { createPendingChange } = require('./pendingChanges');
 const { isEncryptionConfigured, decryptText } = require('./crypto');
 
+// Denial of wallet: hver indgående besked koster et kald til Mistral og et svar
+// via Twilio eller Mailgun. Højst så mange beskeder pr. afsender pr. time får et
+// AI-svar. Beskeder over grænsen gemmes stadig, men gives videre til personalet.
+const MAX_AI_REPLIES_PER_SENDER_PER_HOUR = 30;
+
 // Gemmer en indgående besked fra Twilio eller Mailgun i databasen (idempotent).
 // Hvis samme (channel, external_id) allerede findes, oprettes der ingen dublet.
 // Returnerer { conversation, message, duplicate }.
@@ -166,6 +171,60 @@ async function findNextUnprocessedGuestMessage() {
   return result.rows[0] || null;
 }
 
+// Tæller, hvor mange beskeder afsenderen (kanal + telefonnummer eller e-mail) har
+// sendt den seneste time på tværs af alle sine samtaler. Tælleren ligger i
+// PostgreSQL, så den er den samme, uanset hvilken Node-instans der modtog webhooken.
+async function countGuestMessagesLastHour(channel, contact) {
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS count
+     FROM messages m
+     JOIN conversations c ON c.id = m.conversation_id
+     WHERE c.channel = $1
+       AND c.contact = $2
+       AND m.direction = 'inbound'
+       AND m.sender = 'guest'
+       AND m.created_at > now() - interval '1 hour'`,
+    [channel, contact]
+  );
+  return result.rows[0].count;
+}
+
+// Giver en besked over grænsen videre til personalet uden at kalde AI'en
+// (denial of wallet). Der sendes heller ikke noget svar, fordi hver SMS koster
+// penge. Handlingen logges i ai_actions med ai_ms = 0, så workeren ikke tager
+// beskeden igen, og så den kan ses i AI-loggen.
+async function handOverWithoutAi(conversation, messageId, startedAt, correlationId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO ai_actions (
+         conversation_id, message_id, knowledge_ids, outcome, ai_ms, total_ms, correlation_id
+       )
+       VALUES ($1, $2, '{}', 'handover', 0, $3, $4)
+       ON CONFLICT (message_id) DO NOTHING`,
+      [conversation.id, messageId, Date.now() - startedAt, correlationId]
+    );
+    await client.query(
+      `UPDATE conversations SET status = 'waiting', updated_at = now() WHERE id = $1`,
+      [conversation.id]
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+  return {
+    outcome: 'handover',
+    nextStatus: 'waiting',
+    correlationId,
+    totalMs: Date.now() - startedAt,
+    rateLimited: true,
+  };
+}
+
 // Behandler én indgående gæstebesked med AI'en (services/ai.js), gemmer svaret,
 // logger i ai_actions og lægger svaret i notifikationskøen til workeren.
 async function processInboundMessageWithAi(conversationId, messageId) {
@@ -176,6 +235,12 @@ async function processInboundMessageWithAi(conversationId, messageId) {
   const conversation = convRes.rows[0];
   if (!conversation || !['ai', 'waiting'].includes(conversation.status)) {
     return null;
+  }
+
+  // Denial of wallet: er afsenderen over grænsen, kaldes Mistral ikke.
+  const messagesLastHour = await countGuestMessagesLastHour(conversation.channel, conversation.contact);
+  if (messagesLastHour > MAX_AI_REPLIES_PER_SENDER_PER_HOUR) {
+    return handOverWithoutAi(conversation, messageId, startedAt, correlationId);
   }
 
   // Hent hele samtalehistorikken i kronologisk orden.

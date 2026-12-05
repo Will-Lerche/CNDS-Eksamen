@@ -276,7 +276,7 @@ Login bygges af gruppen selv med teknikkerne fra Øvelsestime 3, 10 og 11 og 11.
 | Udsendelse af engangskoder | 3 pr. 15 minutter pr. bruger |
 | `POST /api/auth/verify` og `/api/admin/auth/verify` | 5 forsøg pr. kode (i databasen) |
 | Udsendelse af engangskoder pr. modtager | 3 pr. 15 minutter pr. telefonnummer eller e-mailadresse |
-| Indgående SMS og e-mail, der udløser et AI-kald | 10 pr. time pr. afsender |
+| Indgående SMS og e-mail, der udløser et AI-kald | 30 pr. time pr. afsender |
 | Resten af API'et | Global grænse, fx 100 pr. minut pr. IP |
 
 Express skal have `trust proxy` sat til Nginx på `127.0.0.1` (`loopback`). Ellers ser alle requests ud til at komme fra `127.0.0.1`, og grænsen rammer alle brugere på én gang. Tællerne gemmes i PostgreSQL med en lille store til `express-rate-limit`, så de deles mellem de to instanser. Talte hver instans i sin egen hukommelse, fik en angriber dobbelt så mange forsøg.

@@ -241,6 +241,12 @@ deploy/
 - Fagbegreber i filen: validering af utroværdigt input (AI'ens svar), prompt injection, phishing, mass assignment, mindste privilegium (AI'en kan kun foreslå, ikke udføre), måling af svartid
 - Afhænger af: `db/pool.js`, `services/mistral.js`
 
+### backend/services/conversations.js
+- Formål: logik og SQL for gæstesamtaler. Gemmer indgående beskeder (idempotent på `(channel, external_id)`), lader AI'en svare via `services/ai.js` og lægger svaret i notifikationskøen. Har også funktionerne til admin-indbakken, statistik, AI-log og hotelviden
+- Denial of wallet: før AI'en kaldes, tæller `countGuestMessagesLastHour` afsenderens indgående beskeder den seneste time på tværs af alle afsenderens samtaler. Er der over 30 (`MAX_AI_REPLIES_PER_SENDER_PER_HOUR`), kalder `handOverWithoutAi` ikke Mistral og sender intet svar. Beskeden er gemt, samtalen får status `waiting`, og handlingen logges i `ai_actions` som `handover` med `ai_ms = 0`. Tælleren ligger i PostgreSQL, så den gælder på tværs af begge Node-instanser
+- Fagbegreber i filen: idempotens, transaktioner, notifikationskø, denial of wallet
+- Afhænger af: `db/pool.js`, `config.js`, `services/ai.js`, `services/notifications.js`, `services/pendingChanges.js`, `services/crypto.js`
+
 ### backend/services/mistral.js
 - Formål: den eneste fil, der kender AI-udbyderen Mistral. Sender en samtale til Mistrals chat-API og giver svarteksten tilbage. Resten af koden kalder `services/ai.js`, så udbyderen kan skiftes ved at udskifte denne fil
 - Vigtigste funktioner: `sendChat(messages)`. `messages` er en liste af `{ role, content }` med rollerne `system`, `user` og `assistant`. Giver `{ text, model, inputTokens, outputTokens }`. Beder om svar som JSON-objekt (Mistrals JSON-tilstand), så systembeskeden skal nævne JSON
